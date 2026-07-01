@@ -85,9 +85,17 @@ function Index() {
       img.decoding = "async";
       img.src = FRAME_PATH(t, i);
       img.onload = () => {
-        if (t === "dark") loadedDark.current[i] = true;
-        else loadedLight.current[i] = true;
-        onDone?.();
+        // Force GPU decode now so drawImage during scroll never blocks
+        const done = () => {
+          if (t === "dark") loadedDark.current[i] = true;
+          else loadedLight.current[i] = true;
+          onDone?.();
+        };
+        if (typeof img.decode === "function") {
+          img.decode().then(done).catch(done);
+        } else {
+          done();
+        }
       };
       img.onerror = () => onDone?.();
       if (t === "dark") imagesDark.current[i] = img;
@@ -120,11 +128,25 @@ function Index() {
     (async () => {
       const { gsap } = await import("gsap");
       const { ScrollTrigger } = await import("gsap/ScrollTrigger");
+      const Lenis = (await import("lenis")).default;
       gsap.registerPlugin(ScrollTrigger);
       if (!mounted) return;
 
       const container = containerRef.current;
       if (!container) return;
+
+      // Buttery smooth-scroll driver (Apple feel)
+      const lenis = new Lenis({
+        duration: 1.15,
+        easing: (t: number) => 1 - Math.pow(1 - t, 3),
+        wheelMultiplier: 1,
+        touchMultiplier: 1.4,
+        smoothWheel: true,
+        syncTouch: true,
+      });
+      lenis.on("scroll", ScrollTrigger.update);
+      gsap.ticker.add((time) => lenis.raf(time * 1000));
+      gsap.ticker.lagSmoothing(0);
 
       const state = { frame: 0 };
 
@@ -170,10 +192,10 @@ function Index() {
         const dh = ih * scale;
         const dx = (cw - dw) / 2;
         const dy = (ch - dh) / 2;
+        // Transparent clear only — blend modes (screen/multiply) treat
+        // transparent pixels as no-op, so we skip the fillRect and save
+        // a full-canvas paint per frame.
         ctx.clearRect(0, 0, cw, ch);
-        // fill with theme base so blend mode erases cleanly on empty edges
-        ctx.fillStyle = t === "dark" ? "#000000" : "#ffffff";
-        ctx.fillRect(0, 0, cw, ch);
         ctx.drawImage(img, dx, dy, dw, dh);
         if (t === "dark") lastDrawn.current.dark = idx;
         else lastDrawn.current.light = idx;
@@ -186,7 +208,7 @@ function Index() {
         trigger: container,
         start: "top top",
         end: "bottom bottom",
-        scrub: 0.6,
+        scrub: 0.35,
         onUpdate: (self) => {
           state.frame = self.progress * (FRAME_COUNT - 1);
           drawFrame();
@@ -223,6 +245,7 @@ function Index() {
 
       cleanup = () => {
         st.kill();
+        lenis.destroy();
         window.removeEventListener("resize", onResize);
         themeObserver.disconnect();
       };
@@ -312,7 +335,7 @@ function Index() {
           type="button"
           onClick={toggleTheme}
           aria-label="Toggle theme"
-          className="pointer-events-auto absolute right-8 top-8 flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border)] bg-[color-mix(in_oklab,var(--card)_60%,transparent)] backdrop-blur-md transition-all duration-500 ease-cinematic hover:scale-105 md:right-12 md:top-10"
+          className="pointer-events-auto absolute right-8 top-8 flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--card)] transition-all duration-500 ease-cinematic hover:scale-105 md:right-12 md:top-10"
           style={{
             opacity: hideHero ? 0 : 1,
             pointerEvents: hideHero ? "none" : "auto",
