@@ -335,7 +335,7 @@ function Index() {
           type="button"
           onClick={toggleTheme}
           aria-label="Toggle theme"
-          className="pointer-events-auto absolute right-8 top-8 flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border)] bg-[color-mix(in_oklab,var(--card)_60%,transparent)] backdrop-blur-md transition-all duration-500 ease-cinematic hover:scale-105 md:right-12 md:top-10"
+          className="pointer-events-auto absolute right-8 top-8 flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--card)] transition-all duration-500 ease-cinematic hover:scale-105 md:right-12 md:top-10"
           style={{
             opacity: hideHero ? 0 : 1,
             pointerEvents: hideHero ? "none" : "auto",
