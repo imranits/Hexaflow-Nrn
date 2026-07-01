@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { Loader } from "@/components/Loader";
 
 export const Route = createFileRoute("/")({
   component: Index,
@@ -263,24 +264,7 @@ function Index() {
 
   return (
     <div className="ambient-bg relative min-h-screen">
-      {/* Loading overlay */}
-      <div
-        className="pointer-events-none fixed inset-0 z-[60] flex items-center justify-center bg-[var(--background)] transition-opacity duration-700 ease-cinematic"
-        style={{ opacity: ready ? 0 : 1, visibility: ready ? "hidden" : "visible" }}
-        aria-hidden={ready}
-      >
-        <div className="w-64 text-center">
-          <div className="mb-4 font-mono text-[10px] uppercase tracking-[0.3em] text-body">
-            See™ — Loading experience
-          </div>
-          <div className="h-[2px] w-full overflow-hidden rounded bg-[var(--muted)]">
-            <div
-              className="gradient-progress h-full transition-[width] duration-300 ease-out"
-              style={{ width: `${Math.round(loadProgress * 100)}%` }}
-            />
-          </div>
-        </div>
-      </div>
+      <Loader progress={loadProgress} ready={ready} />
 
       {/* Sticky viewport with canvas + UI */}
       <div className="pointer-events-none fixed inset-0 z-10">
