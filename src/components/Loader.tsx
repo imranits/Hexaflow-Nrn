@@ -9,24 +9,27 @@ export function Loader({ progress, ready }: { progress: number; ready: boolean }
       aria-hidden={ready}
     >
       {/* Galaxy / candle-string background */}
-      <div className="absolute inset-0 loader-galaxy" />
-      <div className="absolute inset-0 loader-galaxy loader-galaxy-2" />
-      <div className="absolute inset-0 loader-stars opacity-60" />
-      <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/70" />
+      <div className="absolute inset-0 loader-aurora" />
+      <div className="absolute inset-0 loader-aurora loader-aurora-2" />
+      <div className="absolute inset-0 loader-aurora loader-aurora-3" />
+      <div className="absolute inset-0 loader-stars opacity-50" />
+      <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-transparent to-black/80" />
 
       {/* Center 3D logo */}
       <div className="relative flex h-full w-full flex-col items-center justify-center">
         <div className="loader-logo-scene">
-          <div className="loader-logo-float">
-            <div className="loader-logo-tilt">
-              <img
-                src={logo.url}
-                alt="Hexaflo"
-                className="loader-logo-img"
-                draggable={false}
-              />
-              <div className="loader-logo-glow" />
-            </div>
+          {/* Animated color halo behind logo (blue ↔ gold palette) */}
+          <div className="loader-halo loader-halo-a" />
+          <div className="loader-halo loader-halo-b" />
+          <div className="loader-halo-ring" />
+          <div className="loader-logo-plate">
+            <img
+              src={logo.url}
+              alt="Hexaflo"
+              className="loader-logo-img"
+              draggable={false}
+            />
+            <div className="loader-logo-sheen" />
           </div>
         </div>
 
