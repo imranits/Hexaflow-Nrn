@@ -39,6 +39,8 @@ function Index() {
   const [hideHero, setHideHero] = useState(false);
   const [activeSection, setActiveSection] = useState(0);
   const [scrolled, setScrolled] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadPct, setDownloadPct] = useState(0);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasDarkRef = useRef<HTMLCanvasElement | null>(null);
@@ -260,6 +262,52 @@ function Index() {
 
   const toggleTheme = () => setTheme((t) => (t === "dark" ? "light" : "dark"));
 
+  const downloadAll = async () => {
+    if (downloading) return;
+    setDownloading(true);
+    setDownloadPct(0);
+    try {
+      const JSZip = (await import("jszip")).default;
+      const zip = new JSZip();
+      const dark = zip.folder("frames-dark")!;
+      const light = zip.folder("frames-light")!;
+      const total = FRAME_COUNT * 2;
+      let done = 0;
+      const fetchOne = async (t: Theme, i: number) => {
+        const url = FRAME_PATH(t, i);
+        const res = await fetch(url);
+        const blob = await res.blob();
+        const name = `frame_${String(i + 1).padStart(4, "0")}.jpg`;
+        (t === "dark" ? dark : light).file(name, blob);
+        done++;
+        setDownloadPct(Math.round((done / total) * 100));
+      };
+      // Batch to avoid opening 600 sockets
+      const batch = 12;
+      const tasks: Array<() => Promise<void>> = [];
+      for (let i = 0; i < FRAME_COUNT; i++) {
+        tasks.push(() => fetchOne("dark", i));
+        tasks.push(() => fetchOne("light", i));
+      }
+      for (let i = 0; i < tasks.length; i += batch) {
+        await Promise.all(tasks.slice(i, i + batch).map((fn) => fn()));
+      }
+      const content = await zip.generateAsync({ type: "blob" }, (meta) => {
+        setDownloadPct(Math.round(meta.percent));
+      });
+      const a = document.createElement("a");
+      const href = URL.createObjectURL(content);
+      a.href = href;
+      a.download = "see-frames.zip";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(href);
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   const active = SECTIONS[activeSection];
 
   return (
@@ -328,6 +376,22 @@ function Index() {
           <span className="text-heading">
             {theme === "dark" ? <SunIcon /> : <MoonIcon />}
           </span>
+        </button>
+
+        {/* Download all */}
+        <button
+          type="button"
+          onClick={downloadAll}
+          disabled={downloading}
+          aria-label="Download all frames"
+          className="pointer-events-auto absolute right-24 top-8 flex h-11 items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--card)] px-4 font-mono text-[11px] uppercase tracking-[0.25em] text-heading transition-all duration-500 ease-cinematic hover:scale-105 disabled:opacity-70 md:right-28 md:top-10"
+          style={{
+            opacity: hideHero ? 0 : 1,
+            pointerEvents: hideHero ? "none" : "auto",
+          }}
+        >
+          <DownloadIcon />
+          <span>{downloading ? `${downloadPct}%` : "Download"}</span>
         </button>
 
         {/* Progress dots */}
@@ -410,6 +474,15 @@ function MoonIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
       <path d="M21 12.5A9 9 0 1 1 11.5 3a7 7 0 0 0 9.5 9.5Z" />
+    </svg>
+  );
+}
+function DownloadIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 3v12" />
+      <path d="m7 10 5 5 5-5" />
+      <path d="M5 21h14" />
     </svg>
   );
 }
