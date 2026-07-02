@@ -225,56 +225,79 @@
 .anim-char { display: inline-block; animation: seeCharIn 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
 
 /* ============================================================
-   LOADER — 3D logo + galaxy / candle-string background
+   LOADER — static realistic 3D logo + palette-color aurora
    ============================================================ */
-@keyframes loaderFloat {
-  0%, 100% { transform: translateY(-8px); }
-  50%      { transform: translateY(8px); }
+@keyframes loaderAurora1 {
+  0%   { transform: translate3d(-12%, -6%, 0) rotate(0deg)   scale(1.05); }
+  50%  { transform: translate3d( 10%,  8%, 0) rotate(180deg) scale(1.2);  }
+  100% { transform: translate3d(-12%, -6%, 0) rotate(360deg) scale(1.05); }
 }
-@keyframes loaderTilt {
-  0%   { transform: perspective(1200px) rotateY(-18deg) rotateX(6deg); }
-  50%  { transform: perspective(1200px) rotateY(18deg)  rotateX(-4deg); }
-  100% { transform: perspective(1200px) rotateY(-18deg) rotateX(6deg); }
+@keyframes loaderAurora2 {
+  0%   { transform: translate3d( 12%,  8%, 0) rotate(0deg)    scale(1.15); }
+  50%  { transform: translate3d(-10%, -6%, 0) rotate(-180deg) scale(1);    }
+  100% { transform: translate3d( 12%,  8%, 0) rotate(-360deg) scale(1.15); }
 }
-@keyframes loaderGlow {
-  0%, 100% { opacity: 0.55; transform: scale(1); }
-  50%      { opacity: 1;    transform: scale(1.08); }
+@keyframes loaderAurora3 {
+  0%,100% { transform: translate3d(0, 4%, 0) scale(1.1); opacity: 0.7; }
+  50%     { transform: translate3d(0,-4%, 0) scale(1.25); opacity: 1;   }
 }
-@keyframes loaderDrift {
-  0%   { transform: translate3d(-15%, 0, 0); }
-  100% { transform: translate3d(15%, 0, 0); }
+@keyframes loaderHueShift {
+  0%,100% { filter: blur(80px) saturate(140%) hue-rotate(0deg); }
+  50%     { filter: blur(80px) saturate(160%) hue-rotate(35deg); }
 }
-@keyframes loaderDrift2 {
-  0%   { transform: translate3d(20%, -3%, 0); }
-  100% { transform: translate3d(-20%, 3%, 0); }
+@keyframes loaderHaloA {
+  0%,100% { transform: translate(-50%,-50%) scale(1);    opacity: 0.75; }
+  50%     { transform: translate(-50%,-50%) scale(1.15); opacity: 1;    }
+}
+@keyframes loaderHaloB {
+  0%,100% { transform: translate(-50%,-50%) scale(1.2);  opacity: 0.55; }
+  50%     { transform: translate(-50%,-50%) scale(0.95); opacity: 0.9;  }
+}
+@keyframes loaderRing {
+  0%   { transform: translate(-50%,-50%) rotate(0deg); }
+  100% { transform: translate(-50%,-50%) rotate(360deg); }
+}
+@keyframes loaderSheen {
+  0%   { transform: translateX(-120%) skewX(-20deg); }
+  60%  { transform: translateX(220%)  skewX(-20deg); }
+  100% { transform: translateX(220%)  skewX(-20deg); }
 }
 @keyframes loaderBar {
   0%   { background-position: 0% 50%; }
   100% { background-position: 200% 50%; }
 }
 @keyframes loaderTwinkle {
-  0%, 100% { opacity: 0.35; }
-  50%      { opacity: 0.9; }
+  0%, 100% { opacity: 0.3; }
+  50%      { opacity: 0.85; }
 }
 
-.loader-galaxy {
+/* Palette aurora — blue #2d7bff  ↔  gold #d4af7a */
+.loader-aurora {
   background:
-    radial-gradient(600px 220px at 20% 40%, rgba(45,123,255,0.35), transparent 70%),
-    radial-gradient(500px 200px at 70% 60%, rgba(120,180,255,0.28), transparent 70%),
-    radial-gradient(400px 160px at 50% 30%, rgba(180,210,255,0.20), transparent 70%),
-    radial-gradient(700px 260px at 85% 20%, rgba(45,123,255,0.22), transparent 70%);
-  filter: blur(60px);
-  animation: loaderDrift 18s ease-in-out infinite alternate;
-  will-change: transform;
+    radial-gradient(600px 400px at 25% 35%, rgba(45,123,255,0.55), transparent 70%),
+    radial-gradient(500px 380px at 75% 65%, rgba(212,175,122,0.45), transparent 70%),
+    radial-gradient(700px 500px at 50% 50%, rgba(45,123,255,0.30), transparent 70%);
+  filter: blur(80px) saturate(150%);
+  animation: loaderAurora1 22s ease-in-out infinite, loaderHueShift 14s ease-in-out infinite;
+  will-change: transform, filter;
 }
-.loader-galaxy-2 {
+.loader-aurora-2 {
   background:
-    radial-gradient(500px 180px at 30% 70%, rgba(90,150,255,0.28), transparent 70%),
-    radial-gradient(400px 160px at 80% 40%, rgba(200,220,255,0.18), transparent 70%),
-    radial-gradient(600px 240px at 10% 80%, rgba(45,123,255,0.25), transparent 70%);
-  filter: blur(80px);
-  animation: loaderDrift2 24s ease-in-out infinite alternate;
+    radial-gradient(500px 400px at 70% 30%, rgba(212,175,122,0.55), transparent 70%),
+    radial-gradient(600px 420px at 30% 75%, rgba(45,123,255,0.50), transparent 70%);
   mix-blend-mode: screen;
+  animation: loaderAurora2 28s ease-in-out infinite;
+}
+.loader-aurora-3 {
+  background:
+    conic-gradient(from 120deg at 50% 50%,
+      rgba(45,123,255,0.35) 0deg,
+      rgba(212,175,122,0.30) 120deg,
+      rgba(45,123,255,0.20) 240deg,
+      rgba(212,175,122,0.35) 360deg);
+  filter: blur(120px);
+  mix-blend-mode: screen;
+  animation: loaderAurora3 12s ease-in-out infinite;
 }
 .loader-stars {
   background-image:
@@ -291,36 +314,82 @@
   animation: loaderTwinkle 3.6s ease-in-out infinite;
 }
 
-.loader-logo-scene { perspective: 1400px; }
-.loader-logo-float {
-  animation: loaderFloat 5.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-  will-change: transform;
-}
-.loader-logo-tilt {
+/* Centered, static 3D logo scene */
+.loader-logo-scene {
   position: relative;
-  animation: loaderTilt 7s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-  transform-style: preserve-3d;
-  will-change: transform;
+  width: min(66vw, 420px);
+  aspect-ratio: 1 / 1;
+  display: grid;
+  place-items: center;
+}
+.loader-halo {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 130%; height: 130%;
+  border-radius: 50%;
+  filter: blur(50px);
+  pointer-events: none;
+  z-index: 0;
+}
+.loader-halo-a {
+  background: radial-gradient(closest-side, rgba(45,123,255,0.85), transparent 70%);
+  animation: loaderHaloA 4.5s ease-in-out infinite;
+}
+.loader-halo-b {
+  background: radial-gradient(closest-side, rgba(212,175,122,0.75), transparent 70%);
+  mix-blend-mode: screen;
+  animation: loaderHaloB 5.5s ease-in-out infinite;
+}
+.loader-halo-ring {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 115%; height: 115%;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg,
+    rgba(45,123,255,0)   0deg,
+    rgba(45,123,255,0.9) 60deg,
+    rgba(212,175,122,0)  120deg,
+    rgba(212,175,122,0.9) 200deg,
+    rgba(45,123,255,0)   280deg,
+    rgba(45,123,255,0.9) 360deg);
+  filter: blur(24px);
+  mask: radial-gradient(closest-side, transparent 58%, #000 60%, #000 66%, transparent 68%);
+  opacity: 0.8;
+  animation: loaderRing 9s linear infinite;
+  z-index: 0;
+}
+.loader-logo-plate {
+  position: relative;
+  z-index: 1;
+  border-radius: 26px;
+  overflow: hidden;
+  transform: perspective(1400px) rotateX(6deg);
+  box-shadow:
+    0 50px 120px rgba(45, 123, 255, 0.45),
+    0 20px 60px rgba(212, 175, 122, 0.25),
+    0 8px 24px rgba(0, 0, 0, 0.7),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.5);
 }
 .loader-logo-img {
   width: min(60vw, 380px);
   height: auto;
   display: block;
-  border-radius: 22px;
-  box-shadow:
-    0 40px 90px rgba(45, 123, 255, 0.35),
-    0 10px 30px rgba(0, 0, 0, 0.6),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.05);
-  transform: translateZ(60px);
 }
-.loader-logo-glow {
+.loader-logo-sheen {
   position: absolute;
-  inset: -18%;
-  border-radius: 40%;
-  background: radial-gradient(closest-side, rgba(45,123,255,0.55), transparent 70%);
-  filter: blur(40px);
-  z-index: -1;
-  animation: loaderGlow 3.2s ease-in-out infinite;
+  top: 0; left: 0;
+  width: 40%; height: 100%;
+  background: linear-gradient(90deg,
+    transparent 0%,
+    rgba(255,255,255,0.18) 45%,
+    rgba(255,255,255,0.35) 50%,
+    rgba(255,255,255,0.18) 55%,
+    transparent 100%);
+  animation: loaderSheen 4.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  pointer-events: none;
+  mix-blend-mode: screen;
 }
 .loader-bar-fill {
   background: linear-gradient(90deg, #2d7bff 0%, #a8c8ff 50%, #2d7bff 100%);
