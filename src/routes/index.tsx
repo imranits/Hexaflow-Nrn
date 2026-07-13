@@ -9,35 +9,31 @@ export const Route = createFileRoute("/")({
 
 // ============================================================
 // CONFIG — tweak here.
-// Hero frames:
-//   public/frames-dark/  — 557 frames (png 0001–0553, webp 0555–0558; 0554 missing)
-//   public/frames-light/ — 562 frames (png 0001–0562)
+// Hero frames (WebP, sequential frame_0001.webp …):
+//   public/frames-dark/  — 557 frames
+//   public/frames-light/ — 562 frames
 // ============================================================
 const HERO_FRAME_COUNT: Record<"dark" | "light", number> = {
   dark: 557,
   light: 562,
 };
 
-function getHeroFrameNumber(theme: Theme, index: number): number {
-  if (theme === "light") return index + 1;
-  // dark skips missing frame_0554 after frame_0553
-  return index < 553 ? index + 1 : index + 2;
-}
+const HERO_FRAME_PATH = (theme: Theme, index: number) =>
+  `/frames-${theme}/frame_${String(index + 1).padStart(4, "0")}.webp`;
 
-function HERO_FRAME_PATH(theme: Theme, index: number): string {
-  const num = String(getHeroFrameNumber(theme, index)).padStart(4, "0");
-  const ext = theme === "light" ? "png" : index >= 553 ? "webp" : "png";
-  return `/frames-${theme}/frame_${num}.${ext}`;
-}
 // Globe frames (principles section):
-//   public/frames-globe-dark/  — 180 png frames (0001–0180)
-//   public/frames-globe-light/ — 132 png frames (0001–0132)
+//   public/frames-globe-dark/  — 180 webp frames
+//   public/frames-globe-light/ — 132 webp frames
 const GLOBE_FRAME_COUNT: Record<"dark" | "light", number> = {
   dark: 180,
   light: 132,
 };
-const GLOBE_FRAME_PATH = (theme: "dark" | "light", i: number) =>
-  `/frames-globe-${theme}/frame_${String(i + 1).padStart(4, "0")}.png`;
+const GLOBE_FRAME_PATH = (theme: Theme, index: number) =>
+  `/frames-globe-${theme}/frame_${String(index + 1).padStart(4, "0")}.webp`;
+
+const HERO_SPARSE_STEP = 8;
+const GLOBE_SPARSE_STEP = 8;
+const FILL_CONCURRENCY = 8;
 const HERO_SCROLL_HEIGHT_VH = 460;
 const HERO_FRAME_MOBILE_SCALE = 0.8;
 const STORY_SCROLL_HEIGHT_VH = 360;
@@ -241,6 +237,37 @@ function getThemeSrc(theme: Theme, image: { dark: string; light: string }) {
   return theme === "dark" ? image.dark : image.light;
 }
 
+function getSparseIndices(count: number, step: number): number[] {
+  const indices: number[] = [];
+  for (let i = 0; i < count; i += step) indices.push(i);
+  if (indices[indices.length - 1] !== count - 1) indices.push(count - 1);
+  return [...new Set(indices)].sort((a, b) => a - b);
+}
+
+function getFillIndices(count: number, step: number): number[] {
+  const sparse = new Set(getSparseIndices(count, step));
+  const fill: number[] = [];
+  for (let i = 0; i < count; i++) {
+    if (!sparse.has(i)) fill.push(i);
+  }
+  return fill;
+}
+
+function runBatched<T>(
+  items: T[],
+  concurrency: number,
+  fn: (item: T) => Promise<void>,
+): Promise<void> {
+  let idx = 0;
+  const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (idx < items.length) {
+      const i = idx++;
+      await fn(items[i]!);
+    }
+  });
+  return Promise.all(workers).then(() => undefined);
+}
+
 function StorySectionBackground({
   theme,
   scale,
@@ -283,23 +310,6 @@ function Index() {
   const [storyFade, setStoryFade] = useState(0);
   const [principlesFade, setPrinciplesFade] = useState(0);
 
-  useEffect(() => {
-    // #region agent log
-    fetch("http://127.0.0.1:7815/ingest/c7bb955f-e585-4a37-bec7-e22ca9d0d15f", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "13df42" },
-      body: JSON.stringify({
-        sessionId: "13df42",
-        runId: "pre-fix",
-        hypothesisId: "H2",
-        location: "index.tsx:principlesFade",
-        message: "principlesFade changed",
-        data: { principlesFade },
-        timestamp: Date.now(),
-      }),
-    }).catch(() => {});
-    // #endregion
-  }, [principlesFade]);
   const [revealedPrinciples, setRevealedPrinciples] = useState(0);
   const [isDesktopStory, setIsDesktopStory] = useState(() =>
     typeof window !== "undefined" ? window.matchMedia("(min-width: 768px)").matches : true,
@@ -330,6 +340,10 @@ function Index() {
   const lastDrawn = useRef<{ dark: number; light: number }>({ dark: -1, light: -1 });
   const lastGlobeDrawn = useRef<{ dark: number; light: number }>({ dark: -1, light: -1 });
   const currentFrameRef = useRef(0);
+  const heroFrameTargetRef = useRef(0);
+  const globeFrameTargetRef = useRef(0);
+  const drawFrameRef = useRef<(() => void) | null>(null);
+  const drawGlobeFrameRef = useRef<(() => void) | null>(null);
   const themeRef = useRef<Theme>("dark");
   const principlesFadeRef = useRef(0);
 
@@ -357,151 +371,173 @@ function Index() {
     themeRef.current = theme;
   }, [theme]);
 
-  // Preload frames — active theme first, other in background
+  // Preload hero + globe frames: sparse pass first, then fill; globe deferred until hero sparse done.
   useEffect(() => {
     if (!themeReady) return;
+
+    let cancelled = false;
 
     imagesDark.current = new Array(HERO_FRAME_COUNT.dark);
     imagesLight.current = new Array(HERO_FRAME_COUNT.light);
     loadedDark.current = new Array(HERO_FRAME_COUNT.dark).fill(false);
     loadedLight.current = new Array(HERO_FRAME_COUNT.light).fill(false);
 
-    let primaryLoaded = 0;
-    const primary: Theme = theme;
-    const secondary: Theme = theme === "dark" ? "light" : "dark";
-    const primaryCount = HERO_FRAME_COUNT[primary];
-    const secondaryCount = HERO_FRAME_COUNT[secondary];
-
-    const load = (t: Theme, i: number, onDone?: () => void) => {
-      const img = new Image();
-      img.decoding = "async";
-      img.src = HERO_FRAME_PATH(t, i);
-      img.onload = () => {
-        // Force GPU decode now so drawImage during scroll never blocks
-        const done = () => {
-          if (t === "dark") loadedDark.current[i] = true;
-          else loadedLight.current[i] = true;
-          onDone?.();
-        };
-        if (typeof img.decode === "function") {
-          img.decode().then(done).catch(done);
-        } else {
-          done();
-        }
-      };
-      img.onerror = () => onDone?.();
-      if (t === "dark") imagesDark.current[i] = img;
-      else imagesLight.current[i] = img;
-    };
-
-    // Load primary theme
-    for (let i = 0; i < primaryCount; i++) {
-      load(primary, i, () => {
-        primaryLoaded++;
-        const p = primaryLoaded / primaryCount;
-        setLoadProgress(p);
-        if (primaryLoaded >= Math.min(primaryCount, Math.max(30, Math.floor(primaryCount * 0.15)))) {
-          setReady(true);
-        }
-        if (primaryLoaded === primaryCount) {
-          // Start loading secondary in background
-          for (let j = 0; j < secondaryCount; j++) load(secondary, j);
-        }
-      });
-    }
-  }, [themeReady]);
-
-  // Preload Page 3 globe frames in the background.
-  useEffect(() => {
-    if (!themeReady) return;
-
     globeImagesDark.current = new Array(GLOBE_FRAME_COUNT.dark);
     globeImagesLight.current = new Array(GLOBE_FRAME_COUNT.light);
     globeLoadedDark.current = new Array(GLOBE_FRAME_COUNT.dark).fill(false);
     globeLoadedLight.current = new Array(GLOBE_FRAME_COUNT.light).fill(false);
 
-    const globeFinished = { dark: 0, light: 0 };
-    const globeSuccess = { dark: 0, light: 0 };
-    const globeErrors = { dark: 0, light: 0 };
+    const primary: Theme = themeRef.current;
+    const secondary: Theme = primary === "dark" ? "light" : "dark";
 
-    const maybeLogGlobePreload = () => {
-      if (
-        globeFinished.dark !== GLOBE_FRAME_COUNT.dark ||
-        globeFinished.light !== GLOBE_FRAME_COUNT.light
-      ) {
-        return;
+    const maybeRedrawHero = (t: Theme, frameIndex: number) => {
+      if (t !== themeRef.current) return;
+      const target = heroFrameTargetRef.current;
+      const last = t === "dark" ? lastDrawn.current.dark : lastDrawn.current.light;
+      const newDist = Math.abs(frameIndex - target);
+      const oldDist = last < 0 ? Infinity : Math.abs(last - target);
+      if (newDist < oldDist) {
+        if (t === "dark") lastDrawn.current.dark = -1;
+        else lastDrawn.current.light = -1;
+        drawFrameRef.current?.();
       }
-      // #region agent log
-      fetch("http://127.0.0.1:7815/ingest/c7bb955f-e585-4a37-bec7-e22ca9d0d15f", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "13df42" },
-        body: JSON.stringify({
-          sessionId: "13df42",
-          runId: "pre-fix",
-          hypothesisId: "H1",
-          location: "index.tsx:globe-preload",
-          message: "Globe preload finished",
-          data: {
-            darkSuccess: globeSuccess.dark,
-            darkErrors: globeErrors.dark,
-            lightSuccess: globeSuccess.light,
-            lightErrors: globeErrors.light,
-            expectedDark: GLOBE_FRAME_COUNT.dark,
-            expectedLight: GLOBE_FRAME_COUNT.light,
-            samplePath: GLOBE_FRAME_PATH("dark", 0),
-          },
-          timestamp: Date.now(),
-        }),
-      }).catch(() => {});
-      // #endregion
     };
 
-    const load = (t: Theme, i: number) => {
-      const img = new Image();
-      img.decoding = "async";
-      img.src = GLOBE_FRAME_PATH(t, i);
-      img.onload = () => {
-        const done = () => {
-          if (t === "dark") globeLoadedDark.current[i] = true;
-          else globeLoadedLight.current[i] = true;
-          globeSuccess[t]++;
-          globeFinished[t]++;
-          maybeLogGlobePreload();
+    const maybeRedrawGlobe = (t: Theme, frameIndex: number) => {
+      if (t !== themeRef.current) return;
+      const target = globeFrameTargetRef.current;
+      const last = t === "dark" ? lastGlobeDrawn.current.dark : lastGlobeDrawn.current.light;
+      const newDist = Math.abs(frameIndex - target);
+      const oldDist = last < 0 ? Infinity : Math.abs(last - target);
+      if (newDist < oldDist) {
+        if (t === "dark") lastGlobeDrawn.current.dark = -1;
+        else lastGlobeDrawn.current.light = -1;
+        drawGlobeFrameRef.current?.();
+      }
+    };
+
+    const loadHeroFrame = (t: Theme, i: number): Promise<void> =>
+      new Promise((resolve) => {
+        const img = new Image();
+        img.decoding = "async";
+        img.src = HERO_FRAME_PATH(t, i);
+        img.onload = () => {
+          const done = () => {
+            if (cancelled) {
+              resolve();
+              return;
+            }
+            if (t === "dark") loadedDark.current[i] = true;
+            else loadedLight.current[i] = true;
+            maybeRedrawHero(t, i);
+            resolve();
+          };
+          if (typeof img.decode === "function") {
+            img.decode().then(done).catch(done);
+          } else {
+            done();
+          }
         };
-        if (typeof img.decode === "function") {
-          img.decode().then(done).catch(done);
-        } else {
-          done();
-        }
-      };
-      img.onerror = () => {
-        globeErrors[t]++;
-        globeFinished[t]++;
-        // #region agent log
-        if (globeErrors[t] <= 3) {
-          fetch("http://127.0.0.1:7815/ingest/c7bb955f-e585-4a37-bec7-e22ca9d0d15f", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "13df42" },
-            body: JSON.stringify({
-              sessionId: "13df42",
-              runId: "pre-fix",
-              hypothesisId: "H1",
-              location: "index.tsx:globe-preload-error",
-              message: "Globe frame failed to load",
-              data: { theme: t, index: i, src: GLOBE_FRAME_PATH(t, i) },
-              timestamp: Date.now(),
-            }),
-          }).catch(() => {});
-        }
-        // #endregion
-        maybeLogGlobePreload();
-      };
-      if (t === "dark") globeImagesDark.current[i] = img;
-      else globeImagesLight.current[i] = img;
+        img.onerror = () => resolve();
+        if (t === "dark") imagesDark.current[i] = img;
+        else imagesLight.current[i] = img;
+      });
+
+    const loadGlobeFrame = (t: Theme, i: number): Promise<void> =>
+      new Promise((resolve) => {
+        const img = new Image();
+        img.decoding = "async";
+        img.src = GLOBE_FRAME_PATH(t, i);
+        img.onload = () => {
+          const done = () => {
+            if (cancelled) {
+              resolve();
+              return;
+            }
+            if (t === "dark") globeLoadedDark.current[i] = true;
+            else globeLoadedLight.current[i] = true;
+            maybeRedrawGlobe(t, i);
+            resolve();
+          };
+          if (typeof img.decode === "function") {
+            img.decode().then(done).catch(done);
+          } else {
+            done();
+          }
+        };
+        img.onerror = () => resolve();
+        if (t === "dark") globeImagesDark.current[i] = img;
+        else globeImagesLight.current[i] = img;
+      });
+
+    const loadHeroSparse = async (t: Theme, onProgress?: (p: number) => void) => {
+      const count = HERO_FRAME_COUNT[t];
+      const indices = getSparseIndices(count, HERO_SPARSE_STEP);
+      let loaded = 0;
+      await runBatched(indices, FILL_CONCURRENCY, async (i) => {
+        await loadHeroFrame(t, i);
+        if (cancelled) return;
+        loaded++;
+        onProgress?.(loaded / indices.length);
+      });
     };
 
-    for (let i = 0; i < GLOBE_FRAME_COUNT.dark; i++) load("dark", i);
-    for (let i = 0; i < GLOBE_FRAME_COUNT.light; i++) load("light", i);
+    const loadHeroFill = async (t: Theme) => {
+      const count = HERO_FRAME_COUNT[t];
+      const indices = getFillIndices(count, HERO_SPARSE_STEP);
+      await runBatched(indices, FILL_CONCURRENCY, async (i) => {
+        await loadHeroFrame(t, i);
+      });
+    };
+
+    const loadGlobeSparse = async (t: Theme) => {
+      const count = GLOBE_FRAME_COUNT[t];
+      const indices = getSparseIndices(count, GLOBE_SPARSE_STEP);
+      await runBatched(indices, FILL_CONCURRENCY, async (i) => {
+        await loadGlobeFrame(t, i);
+      });
+    };
+
+    const loadGlobeFill = async (t: Theme) => {
+      const count = GLOBE_FRAME_COUNT[t];
+      const indices = getFillIndices(count, GLOBE_SPARSE_STEP);
+      await runBatched(indices, FILL_CONCURRENCY, async (i) => {
+        await loadGlobeFrame(t, i);
+      });
+    };
+
+    (async () => {
+      // Pass 1: primary theme sparse — fast ready gate
+      await loadHeroSparse(primary, (p) => {
+        if (!cancelled) setLoadProgress(p);
+      });
+      if (cancelled) return;
+
+      setLoadProgress(1);
+      setReady(true);
+
+      // Pass 2: secondary sparse + primary fill + globe sparse (parallel)
+      const secondarySparse = loadHeroSparse(secondary);
+      const primaryFill = loadHeroFill(primary);
+      const globeSparseDark = loadGlobeSparse("dark");
+      const globeSparseLight = loadGlobeSparse("light");
+
+      await secondarySparse;
+      if (cancelled) return;
+
+      // Pass 3: secondary fill + globe fill (parallel)
+      void primaryFill;
+      void loadHeroFill(secondary);
+      await Promise.all([globeSparseDark, globeSparseLight]);
+      if (cancelled) return;
+
+      void loadGlobeFill("dark");
+      void loadGlobeFill("light");
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [themeReady]);
 
   // Setup GSAP ScrollTrigger
@@ -544,10 +580,6 @@ function Index() {
 
       const state = { frame: 0 };
       const globeState = { frame: 0 };
-      let globeDrawDebugCount = 0;
-      let globeDrawSuccessLogged = false;
-      let principlesScrollLogged = false;
-
       const sizeCanvas = (c: HTMLCanvasElement | null) => {
         if (!c) return;
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -608,27 +640,7 @@ function Index() {
         const canvas = t === "dark" ? globeCanvasDarkRef.current : globeCanvasLightRef.current;
         const arr = t === "dark" ? globeImagesDark.current : globeImagesLight.current;
         const loaded = t === "dark" ? globeLoadedDark.current : globeLoadedLight.current;
-        if (!canvas) {
-          if (globeDrawDebugCount < 6) {
-            globeDrawDebugCount++;
-            // #region agent log
-            fetch("http://127.0.0.1:7815/ingest/c7bb955f-e585-4a37-bec7-e22ca9d0d15f", {
-              method: "POST",
-              headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "13df42" },
-              body: JSON.stringify({
-                sessionId: "13df42",
-                runId: "pre-fix",
-                hypothesisId: "H3",
-                location: "index.tsx:drawGlobeFrame",
-                message: "drawGlobeFrame early exit: no canvas",
-                data: { theme: t },
-                timestamp: Date.now(),
-              }),
-            }).catch(() => {});
-            // #endregion
-          }
-          return;
-        }
+        if (!canvas) return;
         const ctx = canvas.getContext("2d");
         if (!ctx) return;
 
@@ -645,40 +657,7 @@ function Index() {
         const last = t === "dark" ? lastGlobeDrawn.current.dark : lastGlobeDrawn.current.light;
         if (idx === last) return;
         const img = arr[idx];
-        if (!img || !img.complete || img.naturalWidth === 0) {
-          if (globeDrawDebugCount < 8) {
-            globeDrawDebugCount++;
-            const loadedCount = loaded.filter(Boolean).length;
-            // #region agent log
-            fetch("http://127.0.0.1:7815/ingest/c7bb955f-e585-4a37-bec7-e22ca9d0d15f", {
-              method: "POST",
-              headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "13df42" },
-              body: JSON.stringify({
-                sessionId: "13df42",
-                runId: "pre-fix",
-                hypothesisId: "H4",
-                location: "index.tsx:drawGlobeFrame",
-                message: "drawGlobeFrame early exit: image not ready",
-                data: {
-                  theme: t,
-                  idx,
-                  globeFrame: globeState.frame,
-                  loadedCount,
-                  frameCount,
-                  canvasW: canvas.clientWidth,
-                  canvasH: canvas.clientHeight,
-                  bufferW: canvas.width,
-                  bufferH: canvas.height,
-                  imgComplete: img?.complete ?? false,
-                  imgNaturalWidth: img?.naturalWidth ?? 0,
-                },
-                timestamp: Date.now(),
-              }),
-            }).catch(() => {});
-            // #endregion
-          }
-          return;
-        }
+        if (!img || !img.complete || img.naturalWidth === 0) return;
 
         const cw = canvas.width;
         const ch = canvas.height;
@@ -694,36 +673,10 @@ function Index() {
         ctx.drawImage(img, dx, dy, dw, dh);
         if (t === "dark") lastGlobeDrawn.current.dark = idx;
         else lastGlobeDrawn.current.light = idx;
-
-        if (!globeDrawSuccessLogged) {
-          globeDrawSuccessLogged = true;
-          // #region agent log
-          fetch("http://127.0.0.1:7815/ingest/c7bb955f-e585-4a37-bec7-e22ca9d0d15f", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "13df42" },
-            body: JSON.stringify({
-              sessionId: "13df42",
-              runId: "pre-fix",
-              hypothesisId: "H4",
-              location: "index.tsx:drawGlobeFrame",
-              message: "drawGlobeFrame success",
-              data: {
-                theme: t,
-                idx,
-                globeFrame: globeState.frame,
-                canvasW: canvas.clientWidth,
-                canvasH: canvas.clientHeight,
-                bufferW: cw,
-                bufferH: ch,
-                imgW: iw,
-                imgH: ih,
-              },
-              timestamp: Date.now(),
-            }),
-          }).catch(() => {});
-          // #endregion
-        }
       };
+
+      drawFrameRef.current = drawFrame;
+      drawGlobeFrameRef.current = drawGlobeFrame;
 
       drawFrame();
       sizeCanvas(globeCanvasDarkRef.current);
@@ -740,6 +693,7 @@ function Index() {
         onUpdate: (self) => {
           const frameCount = HERO_FRAME_COUNT[themeRef.current];
           state.frame = self.progress * (frameCount - 1);
+          heroFrameTargetRef.current = Math.round(state.frame);
           drawFrame();
           // Section
           const p = self.progress;
@@ -826,36 +780,8 @@ function Index() {
         onUpdate: (self) => {
           const frameCount = GLOBE_FRAME_COUNT[themeRef.current];
           globeState.frame = self.progress * (frameCount - 1);
+          globeFrameTargetRef.current = Math.round(globeState.frame);
           drawGlobeFrame();
-          if (!principlesScrollLogged && self.progress > 0.02) {
-            principlesScrollLogged = true;
-            const t = themeRef.current;
-            const canvas = t === "dark" ? globeCanvasDarkRef.current : globeCanvasLightRef.current;
-            const loaded = t === "dark" ? globeLoadedDark.current : globeLoadedLight.current;
-            // #region agent log
-            fetch("http://127.0.0.1:7815/ingest/c7bb955f-e585-4a37-bec7-e22ca9d0d15f", {
-              method: "POST",
-              headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "13df42" },
-              body: JSON.stringify({
-                sessionId: "13df42",
-                runId: "pre-fix",
-                hypothesisId: "H5",
-                location: "index.tsx:principlesSt",
-                message: "Principles scroll trigger active",
-                data: {
-                  progress: self.progress,
-                  globeFrame: globeState.frame,
-                  theme: t,
-                  loadedCount: loaded.filter(Boolean).length,
-                  canvasW: canvas?.clientWidth ?? 0,
-                  canvasH: canvas?.clientHeight ?? 0,
-                  principlesPinOpacity: principlesPin.style.opacity,
-                },
-                timestamp: Date.now(),
-              }),
-            }).catch(() => {});
-            // #endregion
-          }
           // Reveal principle cards at the same scroll thresholds as the reference page
           const p = self.progress;
           let count = 0;
@@ -917,6 +843,8 @@ function Index() {
       themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
 
       cleanup = () => {
+        drawFrameRef.current = null;
+        drawGlobeFrameRef.current = null;
         st.kill();
         storyMm.revert();
         storyTransitionSt.kill();
