@@ -5,8 +5,9 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-display: "Michroma", "Arial Black", "Helvetica Neue", sans-serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", "Segoe UI Mono", monospace;
 }
 
 /*
@@ -165,6 +166,9 @@
 }
 
 @layer utilities {
+  .font-display {
+    font-family: var(--font-display);
+  }
   .font-mono {
     font-family: var(--font-mono);
   }
@@ -205,6 +209,89 @@
   }
   .ease-cinematic {
     transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+/* Page 3 — principles column (mirrors page3-principles.html) */
+:root {
+  --p-accent: var(--gold);
+  --p-surface: #ffffff;
+  --p-panel-border: rgba(184, 149, 106, 0.28);
+}
+.dark {
+  --p-accent: var(--blue);
+  --p-surface: #0d1520;
+  --p-panel-border: rgba(45, 123, 255, 0.18);
+}
+.principles-col {
+  position: absolute;
+  top: 50%;
+  right: clamp(1.5rem, 6vw, 6rem);
+  transform: translateY(-50%);
+  z-index: 10;
+  width: min(38vw, 440px);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(1.4rem, 3vh, 2.6rem);
+  pointer-events: none;
+}
+.principle {
+  display: flex;
+  gap: 1.2rem;
+  opacity: 0;
+  transform: translateX(40px);
+  transition:
+    opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.principle.in {
+  opacity: 1;
+  transform: translateX(0);
+}
+.principle .p-ico {
+  flex: 0 0 auto;
+  width: clamp(42px, 4vw, 54px);
+  height: clamp(42px, 4vw, 54px);
+  border-radius: 50%;
+  background: var(--p-surface);
+  border: 1px solid var(--p-panel-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 26px -10px var(--p-accent);
+}
+.principle .p-ico svg {
+  width: 46%;
+  height: 46%;
+  color: var(--p-accent);
+}
+.principle h3 {
+  font-size: clamp(1.1rem, 1.7vw, 1.4rem);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin-bottom: 0.4rem;
+  color: var(--heading);
+}
+.principle p {
+  font-size: clamp(0.82rem, 1vw, 0.95rem);
+  font-weight: 300;
+  line-height: 1.55;
+  color: var(--body);
+}
+@media (max-width: 900px) {
+  .principles-col {
+    top: auto;
+    bottom: 6vh;
+    right: 0;
+    left: 0;
+    transform: none;
+    width: auto;
+    padding: 0 6vw;
+    gap: 1rem;
+    background: linear-gradient(to top, var(--background) 60%, transparent);
+  }
+  .principle p {
+    display: none;
   }
 }
 

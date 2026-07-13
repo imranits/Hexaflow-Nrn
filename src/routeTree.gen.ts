@@ -9,8 +9,32 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as SharpeyeRouteImport } from './routes/sharpeye'
+import { Route as PulseRouteImport } from './routes/pulse'
+import { Route as LetsConnectRouteImport } from './routes/lets-connect'
+import { Route as BelieveRouteImport } from './routes/believe'
 import { Route as IndexRouteImport } from './routes/index'
 
+const SharpeyeRoute = SharpeyeRouteImport.update({
+  id: '/sharpeye',
+  path: '/sharpeye',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PulseRoute = PulseRouteImport.update({
+  id: '/pulse',
+  path: '/pulse',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LetsConnectRoute = LetsConnectRouteImport.update({
+  id: '/lets-connect',
+  path: '/lets-connect',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BelieveRoute = BelieveRouteImport.update({
+  id: '/believe',
+  path: '/believe',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
@@ -19,28 +43,72 @@ const IndexRoute = IndexRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/believe': typeof BelieveRoute
+  '/lets-connect': typeof LetsConnectRoute
+  '/pulse': typeof PulseRoute
+  '/sharpeye': typeof SharpeyeRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/believe': typeof BelieveRoute
+  '/lets-connect': typeof LetsConnectRoute
+  '/pulse': typeof PulseRoute
+  '/sharpeye': typeof SharpeyeRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/believe': typeof BelieveRoute
+  '/lets-connect': typeof LetsConnectRoute
+  '/pulse': typeof PulseRoute
+  '/sharpeye': typeof SharpeyeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/believe' | '/lets-connect' | '/pulse' | '/sharpeye'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/believe' | '/lets-connect' | '/pulse' | '/sharpeye'
+  id: '__root__' | '/' | '/believe' | '/lets-connect' | '/pulse' | '/sharpeye'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  BelieveRoute: typeof BelieveRoute
+  LetsConnectRoute: typeof LetsConnectRoute
+  PulseRoute: typeof PulseRoute
+  SharpeyeRoute: typeof SharpeyeRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/sharpeye': {
+      id: '/sharpeye'
+      path: '/sharpeye'
+      fullPath: '/sharpeye'
+      preLoaderRoute: typeof SharpeyeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pulse': {
+      id: '/pulse'
+      path: '/pulse'
+      fullPath: '/pulse'
+      preLoaderRoute: typeof PulseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lets-connect': {
+      id: '/lets-connect'
+      path: '/lets-connect'
+      fullPath: '/lets-connect'
+      preLoaderRoute: typeof LetsConnectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/believe': {
+      id: '/believe'
+      path: '/believe'
+      fullPath: '/believe'
+      preLoaderRoute: typeof BelieveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -53,7 +121,21 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  BelieveRoute: BelieveRoute,
+  LetsConnectRoute: LetsConnectRoute,
+  PulseRoute: PulseRoute,
+  SharpeyeRoute: SharpeyeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}
