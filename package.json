@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "convert-frames": "node scripts/convert-frames.mjs"
+    "convert-frames": "node scripts/convert-frames.mjs",
+    "convert-believe": "node scripts/convert-believe-assets.mjs"
   },
   "dependencies": {
     "@fontsource/michroma": "^5.2.8",

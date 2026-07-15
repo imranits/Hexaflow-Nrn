@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { ProductPortalSection } from "../components/ProductPortalSection";
+import { LoadingOverlay } from "../components/LoadingOverlay";
 import { useTheme, type Theme } from "../lib/theme";
 
 export const Route = createFileRoute("/")({
@@ -32,12 +34,27 @@ const GLOBE_FRAME_PATH = (theme: Theme, index: number) =>
   `/frames-globe-${theme}/frame_${String(index + 1).padStart(4, "0")}.webp`;
 
 const HERO_SPARSE_STEP = 8;
-const GLOBE_SPARSE_STEP = 8;
+const GLOBE_SPARSE_STEP = 4;
 const FILL_CONCURRENCY = 8;
 const HERO_SCROLL_HEIGHT_VH = 460;
 const HERO_FRAME_MOBILE_SCALE = 0.8;
+const HERO_FRAME_SCRUB_END = 0.9;
+const HERO_CORNER_DRIFT_START = 0.9;
+const HERO_CORNER_SCALE_FACTOR = 0.62;
+const HERO_CORNER_TRANSLATE_X_VW = 30;
+const HERO_CORNER_TRANSLATE_Y_VH = 20;
+const HERO_CORNER_ORIGIN = "72% 62%";
+const HERO_CORNER_STICKY_OFFSET_X_PX = 20;
+const HERO_CORNER_STICKY_SHRINK_PX = 50;
+const HERO_CORNER_STICKY_OPACITY = 0.68;
 const STORY_SCROLL_HEIGHT_VH = 360;
 const PRINCIPLES_SCROLL_HEIGHT_VH = 320;
+
+// Scroll speed limiting
+const MAX_WHEEL_DELTA = 60;
+const MAX_SCROLL_LEAD_VH = 0.8;
+const MAX_WHEEL_DELTA_PRINCIPLES = 35;
+const MAX_SCROLL_LEAD_VH_PRINCIPLES = 0.35;
 
 const SECTIONS: {
   label: string;
@@ -107,15 +124,6 @@ const STORY_CARD_IN_END = 0.78;
 const STORY_GROUP_HOLD_END = 0.92;
 const STORY_GROUP_OUT_END = 1;
 const STORY_X_OFFSET = 48;
-
-const STORY_BACKGROUND = {
-  dark: "/main_pg_section2/section-2-dark.png",
-  light: "/main_pg_section2/section-2-light.png",
-} as const;
-
-const STORY_BG_SCALE_START = 0.58;
-const STORY_BG_SCALE_END = 1;
-const STORY_BG_EXPAND_END = 0.22;
 
 const STORY_PILLARS = [
   {
@@ -228,11 +236,6 @@ function getIntegratedCardMotion(progress: number, index: number) {
   return { opacity, x };
 }
 
-function getStoryBackgroundScale(progress: number) {
-  const t = mapProgress(progress, 0, STORY_BG_EXPAND_END);
-  return STORY_BG_SCALE_START + (STORY_BG_SCALE_END - STORY_BG_SCALE_START) * t;
-}
-
 function getThemeSrc(theme: Theme, image: { dark: string; light: string }) {
   return theme === "dark" ? image.dark : image.light;
 }
@@ -253,6 +256,30 @@ function getFillIndices(count: number, step: number): number[] {
   return fill;
 }
 
+function resolveGlobeFrame(
+  target: number,
+  loaded: boolean[],
+  lastDrawn: number,
+  frameCount: number,
+): number {
+  const clamped = Math.min(frameCount - 1, Math.max(0, Math.round(target)));
+  if (loaded[clamped]) return clamped;
+
+  if (clamped >= lastDrawn) {
+    let best = lastDrawn >= 0 ? lastDrawn : 0;
+    for (let i = Math.max(0, lastDrawn); i <= clamped; i++) {
+      if (loaded[i]) best = i;
+    }
+    return best;
+  }
+
+  let best = lastDrawn >= 0 ? lastDrawn : clamped;
+  for (let i = Math.min(frameCount - 1, lastDrawn); i >= clamped; i--) {
+    if (loaded[i]) best = i;
+  }
+  return best;
+}
+
 function runBatched<T>(
   items: T[],
   concurrency: number,
@@ -268,47 +295,48 @@ function runBatched<T>(
   return Promise.all(workers).then(() => undefined);
 }
 
-function StorySectionBackground({
-  theme,
-  scale,
-  opacity,
-}: {
-  theme: Theme;
-  scale: number;
-  opacity: number;
-}) {
-  return (
-    <div
-      className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
-      aria-hidden
-    >
-      {(["dark", "light"] as const).map((t) => (
-        <img
-          key={t}
-          src={STORY_BACKGROUND[t]}
-          alt=""
-          className="absolute inset-0 h-full w-full select-none object-cover transition-opacity duration-700 ease-cinematic"
-          draggable={false}
-          style={{
-            opacity: theme === t ? opacity : 0,
-            transform: `scale(${scale})`,
-            transformOrigin: "center center",
-          }}
-        />
-      ))}
-    </div>
-  );
+function sizeHeroCanvas(canvas: HTMLCanvasElement) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = canvas.clientWidth * dpr;
+  canvas.height = canvas.clientHeight * dpr;
+}
+
+function paintHeroFrame(
+  canvas: HTMLCanvasElement,
+  img: HTMLImageElement,
+): void {
+  const ctx = canvas.getContext("2d");
+  if (!ctx || !img.complete || img.naturalWidth === 0) return;
+  const cw = canvas.width;
+  const ch = canvas.height;
+  const iw = img.naturalWidth;
+  const ih = img.naturalHeight;
+  const isMobileHero = window.matchMedia("(max-width: 767px)").matches;
+  const coverScale = Math.max(cw / iw, ch / ih);
+  const scale = coverScale * (isMobileHero ? HERO_FRAME_MOBILE_SCALE : 1);
+  const dw = iw * scale;
+  const dh = ih * scale;
+  const dx = (cw - dw) / 2;
+  const dy = (ch - dh) / 2;
+  ctx.clearRect(0, 0, cw, ch);
+  ctx.drawImage(img, dx, dy, dw, dh);
 }
 
 function Index() {
   const { theme, themeReady } = useTheme();
   const [loadProgress, setLoadProgress] = useState(0);
   const [ready, setReady] = useState(false);
+  const [heroIntroReady, setHeroIntroReady] = useState(false);
+  const [loaderHidden, setLoaderHidden] = useState(false);
   const [activeSection, setActiveSection] = useState(0);
   const [scrolled, setScrolled] = useState(false);
   const [storyProgress, setStoryProgress] = useState(0);
   const [storyFade, setStoryFade] = useState(0);
   const [principlesFade, setPrinciplesFade] = useState(0);
+  const [heroCornerDrift, setHeroCornerDrift] = useState(0);
+  const [viewportMin, setViewportMin] = useState(() =>
+    typeof window !== "undefined" ? Math.min(window.innerWidth, window.innerHeight) : 800,
+  );
 
   const [revealedPrinciples, setRevealedPrinciples] = useState(0);
   const [isDesktopStory, setIsDesktopStory] = useState(() =>
@@ -368,14 +396,30 @@ function Index() {
   }, []);
 
   useEffect(() => {
+    const updateViewportMin = () => {
+      setViewportMin(Math.min(window.innerWidth, window.innerHeight));
+    };
+    updateViewportMin();
+    window.addEventListener("resize", updateViewportMin);
+    return () => window.removeEventListener("resize", updateViewportMin);
+  }, []);
+
+  useEffect(() => {
     themeRef.current = theme;
+    lastDrawn.current.dark = -1;
+    lastDrawn.current.light = -1;
+    drawFrameRef.current?.();
   }, [theme]);
 
-  // Preload hero + globe frames: sparse pass first, then fill; globe deferred until hero sparse done.
+  // Preload hero + globe frames: frame 0 gate, then sparse/fill; globe deferred until hero sparse done.
   useEffect(() => {
     if (!themeReady) return;
 
     let cancelled = false;
+    setHeroIntroReady(false);
+    setLoaderHidden(false);
+    setReady(false);
+    setLoadProgress(0);
 
     imagesDark.current = new Array(HERO_FRAME_COUNT.dark);
     imagesLight.current = new Array(HERO_FRAME_COUNT.light);
@@ -405,6 +449,7 @@ function Index() {
 
     const maybeRedrawGlobe = (t: Theme, frameIndex: number) => {
       if (t !== themeRef.current) return;
+      if (frameIndex !== globeFrameTargetRef.current) return;
       const target = globeFrameTargetRef.current;
       const last = t === "dark" ? lastGlobeDrawn.current.dark : lastGlobeDrawn.current.light;
       const newDist = Math.abs(frameIndex - target);
@@ -507,14 +552,31 @@ function Index() {
     };
 
     (async () => {
-      // Pass 1: primary theme sparse — fast ready gate
+      // Pass 0: frame 0 only — intro gate
+      await loadHeroFrame(primary, 0);
+      if (cancelled) return;
+
+      const canvas =
+        primary === "dark" ? canvasDarkRef.current : canvasLightRef.current;
+      const img =
+        primary === "dark" ? imagesDark.current[0] : imagesLight.current[0];
+      if (canvas && img) {
+        sizeHeroCanvas(canvas);
+        paintHeroFrame(canvas, img);
+        if (primary === "dark") lastDrawn.current.dark = 0;
+        else lastDrawn.current.light = 0;
+      }
+
+      setHeroIntroReady(true);
+      setReady(true);
+
+      // Pass 1: remaining sparse (progress bar continues)
       await loadHeroSparse(primary, (p) => {
         if (!cancelled) setLoadProgress(p);
       });
       if (cancelled) return;
 
       setLoadProgress(1);
-      setReady(true);
 
       // Pass 2: secondary sparse + primary fill + globe sparse (parallel)
       const secondarySparse = loadHeroSparse(secondary);
@@ -531,8 +593,9 @@ function Index() {
       await Promise.all([globeSparseDark, globeSparseLight]);
       if (cancelled) return;
 
-      void loadGlobeFill("dark");
-      void loadGlobeFill("light");
+      await loadGlobeFill(primary);
+      if (cancelled) return;
+      void loadGlobeFill(secondary);
     })();
 
     return () => {
@@ -562,15 +625,30 @@ function Index() {
       if (!heroSection || !heroPin || !storySection || !storyPin || !principlesSection || !principlesPin) return;
 
       window.scrollTo(0, 0);
+      document.documentElement.classList.add("no-scrollbar");
+
+      let inPrinciplesSection = false;
 
       // Buttery smooth-scroll driver (Apple feel)
-      const lenis = new Lenis({
+      let lenis: InstanceType<typeof Lenis>;
+      lenis = new Lenis({
         duration: 1.15,
         easing: (t: number) => 1 - Math.pow(1 - t, 3),
         wheelMultiplier: 1,
         touchMultiplier: 1.4,
         smoothWheel: true,
         syncTouch: true,
+        virtualScroll: (data) => {
+          const maxDelta = inPrinciplesSection ? MAX_WHEEL_DELTA_PRINCIPLES : MAX_WHEEL_DELTA;
+          const maxLeadVh = inPrinciplesSection ? MAX_SCROLL_LEAD_VH_PRINCIPLES : MAX_SCROLL_LEAD_VH;
+          data.deltaY = Math.max(-maxDelta, Math.min(maxDelta, data.deltaY));
+          const lead = lenis.targetScroll - lenis.animatedScroll;
+          const maxLead = window.innerHeight * maxLeadVh;
+          if ((data.deltaY > 0 && lead > maxLead) || (data.deltaY < 0 && lead < -maxLead)) {
+            return false;
+          }
+          return true;
+        },
       });
       lenis.scrollTo(0, { immediate: true });
       lenis.on("scroll", ScrollTrigger.update);
@@ -589,30 +667,37 @@ function Index() {
       sizeCanvas(canvasDarkRef.current);
       sizeCanvas(canvasLightRef.current);
 
-      const drawFrame = () => {
-        const t = themeRef.current;
-        const canvas = t === "dark" ? canvasDarkRef.current : canvasLightRef.current;
-        const arr = t === "dark" ? imagesDark.current : imagesLight.current;
-        const loaded = t === "dark" ? loadedDark.current : loadedLight.current;
-        if (!canvas) return;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return;
-
-        const frameCount = HERO_FRAME_COUNT[t];
-        let idx = Math.min(frameCount - 1, Math.max(0, Math.round(state.frame)));
+      const drawHeroImage = (
+        canvas: HTMLCanvasElement,
+        arr: HTMLImageElement[],
+        loaded: boolean[],
+        frameCount: number,
+        idx: number,
+        lastKey: "dark" | "light",
+        lastStore: { dark: number; light: number },
+      ) => {
         if (!loaded[idx]) {
-          // Find nearest loaded frame
-          let up = idx, down = idx;
+          let up = idx;
+          let down = idx;
           while (up < frameCount || down >= 0) {
-            if (up < frameCount && loaded[up]) { idx = up; break; }
-            if (down >= 0 && loaded[down]) { idx = down; break; }
-            up++; down--;
+            if (up < frameCount && loaded[up]) {
+              idx = up;
+              break;
+            }
+            if (down >= 0 && loaded[down]) {
+              idx = down;
+              break;
+            }
+            up++;
+            down--;
           }
         }
-        const last = t === "dark" ? lastDrawn.current.dark : lastDrawn.current.light;
-        if (idx === last) return;
+        if (lastStore[lastKey] === idx) return;
         const img = arr[idx];
         if (!img || !img.complete || img.naturalWidth === 0) return;
+
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
 
         const cw = canvas.width;
         const ch = canvas.height;
@@ -625,14 +710,23 @@ function Index() {
         const dh = ih * scale;
         const dx = (cw - dw) / 2;
         const dy = (ch - dh) / 2;
-        // Transparent clear only — blend modes (screen/multiply) treat
-        // transparent pixels as no-op, so we skip the fillRect and save
-        // a full-canvas paint per frame.
+
         ctx.clearRect(0, 0, cw, ch);
         ctx.drawImage(img, dx, dy, dw, dh);
-        if (t === "dark") lastDrawn.current.dark = idx;
-        else lastDrawn.current.light = idx;
-        currentFrameRef.current = idx;
+        lastStore[lastKey] = idx;
+      };
+
+      const drawFrame = () => {
+        const t = themeRef.current;
+        const canvas = t === "dark" ? canvasDarkRef.current : canvasLightRef.current;
+        const arr = t === "dark" ? imagesDark.current : imagesLight.current;
+        const loaded = t === "dark" ? loadedDark.current : loadedLight.current;
+        if (!canvas) return;
+
+        const frameCount = HERO_FRAME_COUNT[t];
+        const idx = Math.min(frameCount - 1, Math.max(0, Math.round(state.frame)));
+        drawHeroImage(canvas, arr, loaded, frameCount, idx, t, lastDrawn.current);
+        currentFrameRef.current = lastDrawn.current[t];
       };
 
       const drawGlobeFrame = () => {
@@ -645,16 +739,8 @@ function Index() {
         if (!ctx) return;
 
         const frameCount = GLOBE_FRAME_COUNT[t];
-        let idx = Math.min(frameCount - 1, Math.max(0, Math.round(globeState.frame)));
-        if (!loaded[idx]) {
-          let up = idx, down = idx;
-          while (up < frameCount || down >= 0) {
-            if (up < frameCount && loaded[up]) { idx = up; break; }
-            if (down >= 0 && loaded[down]) { idx = down; break; }
-            up++; down--;
-          }
-        }
         const last = t === "dark" ? lastGlobeDrawn.current.dark : lastGlobeDrawn.current.light;
+        const idx = resolveGlobeFrame(globeState.frame, loaded, last, frameCount);
         if (idx === last) return;
         const img = arr[idx];
         if (!img || !img.complete || img.naturalWidth === 0) return;
@@ -678,6 +764,8 @@ function Index() {
       drawFrameRef.current = drawFrame;
       drawGlobeFrameRef.current = drawGlobeFrame;
 
+      if (themeRef.current === "dark") lastDrawn.current.dark = -1;
+      else lastDrawn.current.light = -1;
       drawFrame();
       sizeCanvas(globeCanvasDarkRef.current);
       sizeCanvas(globeCanvasLightRef.current);
@@ -692,11 +780,19 @@ function Index() {
         anticipatePin: 1,
         onUpdate: (self) => {
           const frameCount = HERO_FRAME_COUNT[themeRef.current];
-          state.frame = self.progress * (frameCount - 1);
+          const p = self.progress;
+          const vp = Math.min(1, p / HERO_FRAME_SCRUB_END);
+          state.frame = vp * (frameCount - 1);
           heroFrameTargetRef.current = Math.round(state.frame);
           drawFrame();
+
+          const drift =
+            p >= HERO_CORNER_DRIFT_START
+              ? (p - HERO_CORNER_DRIFT_START) / (1 - HERO_CORNER_DRIFT_START)
+              : 0;
+          setHeroCornerDrift((prev) => (Math.abs(prev - drift) < 0.001 ? prev : drift));
+
           // Section
-          const p = self.progress;
           let idx = 0;
           for (let i = 0; i < SECTIONS.length; i++) {
             if (p >= SECTIONS[i].start && p < SECTIONS[i].end) { idx = i; break; }
@@ -775,8 +871,20 @@ function Index() {
         pin: principlesPin,
         start: "top top",
         end: `+=${PRINCIPLES_SCROLL_HEIGHT_VH}%`,
-        scrub: 0.35,
+        scrub: 0.65,
         anticipatePin: 1,
+        onEnter: () => {
+          inPrinciplesSection = true;
+        },
+        onEnterBack: () => {
+          inPrinciplesSection = true;
+        },
+        onLeave: () => {
+          inPrinciplesSection = false;
+        },
+        onLeaveBack: () => {
+          inPrinciplesSection = false;
+        },
         onUpdate: (self) => {
           const frameCount = GLOBE_FRAME_COUNT[themeRef.current];
           globeState.frame = self.progress * (frameCount - 1);
@@ -832,7 +940,6 @@ function Index() {
 
       // Redraw when theme changes
       const themeObserver = new MutationObserver(() => {
-        // Force redraw for the newly active canvas
         lastDrawn.current.dark = -1;
         lastDrawn.current.light = -1;
         lastGlobeDrawn.current.dark = -1;
@@ -852,6 +959,7 @@ function Index() {
         transitionSt.kill();
         gsap.ticker.remove(onTick);
         lenis.destroy();
+        document.documentElement.classList.remove("no-scrollbar");
         window.removeEventListener("resize", onResize);
         themeObserver.disconnect();
       };
@@ -860,6 +968,7 @@ function Index() {
     return () => {
       mounted = false;
       cleanup();
+      document.documentElement.classList.remove("no-scrollbar");
     };
   }, [ready]);
 
@@ -868,70 +977,85 @@ function Index() {
   const storyHeadlineMotion = getHeadlineMotion(storyProgress);
   const storyPillarMotions = STORY_PILLARS.map((_, i) => getPillarMotion(storyProgress, i));
   const storyCardMotions = STORY_CARDS.map((_, i) => getIntegratedCardMotion(storyProgress, i));
-  const storyBackgroundScale = isDesktopStory
-    ? getStoryBackgroundScale(storyProgress)
-    : getStoryBackgroundScale(storyFade);
+
+  const applyHeroDrift = heroCornerDrift > 0;
+  const drift = heroCornerDrift;
+  const isSticky = drift >= 1;
+  const baseScale = 1 - drift * HERO_CORNER_SCALE_FACTOR;
+  const shrinkFactor = isSticky ? 1 - HERO_CORNER_STICKY_SHRINK_PX / viewportMin : 1;
+  const finalScale = baseScale * shrinkFactor;
+  const xVw = drift * HERO_CORNER_TRANSLATE_X_VW;
+  const xPx = isSticky ? -HERO_CORNER_STICKY_OFFSET_X_PX : 0;
+  const heroDriftTransform = `translate(calc(${xVw}vw + ${xPx}px), ${drift * HERO_CORNER_TRANSLATE_Y_VH}vh) scale(${finalScale})`;
+  const heroDriftOpacity = isSticky ? HERO_CORNER_STICKY_OPACITY : 1 - drift * 0.12;
 
   return (
     <div className="ambient-bg relative min-h-screen">
-      {/* Loading overlay */}
+      <LoadingOverlay
+        introReady={heroIntroReady}
+        loaderHidden={loaderHidden}
+        loadProgress={loadProgress}
+        onTransitionEnd={() => setLoaderHidden(true)}
+      />
+
+      {/* Hero frame canvas — fixed like index.html .canvas-wrap; drifts to corner and stays */}
       <div
-        className="pointer-events-none fixed inset-0 z-[60] flex items-center justify-center bg-[var(--background)] transition-opacity duration-700 ease-cinematic"
-        style={{ opacity: ready ? 0 : 1, visibility: ready ? "hidden" : "visible" }}
-        aria-hidden={ready}
+        className="pointer-events-none fixed inset-0"
+        style={{
+          zIndex: applyHeroDrift ? 25 : 1,
+          opacity: heroIntroReady ? 1 : 0,
+          transition: "opacity 700ms cubic-bezier(0.22, 1, 0.36, 1)",
+        }}
+        aria-hidden
       >
-        <div className="w-64 text-center">
-          <div className="mb-4 font-mono text-[10px] uppercase tracking-[0.3em] text-body">
-            Loading experience
-          </div>
-          <div className="h-[2px] w-full overflow-hidden rounded bg-[var(--muted)]">
-            <div
-              className="gradient-progress h-full transition-[width] duration-300 ease-out"
-              style={{ width: `${Math.round(loadProgress * 100)}%` }}
-            />
-          </div>
+        <div
+          className="absolute inset-0 flex items-center justify-center"
+          style={{
+            filter:
+              theme === "dark"
+                ? "drop-shadow(0 30px 80px rgba(45,123,255,0.25))"
+                : "drop-shadow(0 30px 80px rgba(184,149,106,0.35))",
+            willChange: "transform",
+            ...(applyHeroDrift
+              ? {
+                  transformOrigin: HERO_CORNER_ORIGIN,
+                  transform: heroDriftTransform,
+                  opacity: heroDriftOpacity,
+                }
+              : {}),
+          }}
+        >
+          <canvas
+            ref={canvasDarkRef}
+            className="absolute inset-0 h-full w-full transition-opacity duration-700 ease-cinematic"
+            style={{
+              mixBlendMode: "screen",
+              opacity: theme === "dark" ? 1 : 0,
+            }}
+          />
+          <canvas
+            ref={canvasLightRef}
+            className="absolute inset-0 h-full w-full transition-opacity duration-700 ease-cinematic"
+            style={{
+              mixBlendMode: "multiply",
+              opacity: theme === "light" ? 1 : 0,
+            }}
+          />
         </div>
       </div>
 
       {/* Hero section */}
-      <section ref={heroSectionRef} className="relative z-10">
-        <div
-          ref={heroPinRef}
-          className="pointer-events-none relative h-svh w-full overflow-hidden"
-          style={{ opacity: 1 - storyFade }}
-        >
-          {/* Canvases — both mounted, only active is visible; crossfade */}
-          <div className="absolute inset-0">
-            <div
-              className="relative h-full w-full"
-              style={{
-                filter:
-                  theme === "dark"
-                    ? "drop-shadow(0 30px 80px rgba(45,123,255,0.25))"
-                    : "drop-shadow(0 30px 80px rgba(184,149,106,0.35))",
-              }}
-            >
-              <canvas
-                ref={canvasDarkRef}
-                className="absolute inset-0 h-full w-full transition-opacity duration-700 ease-cinematic"
-                style={{
-                  mixBlendMode: "screen",
-                  opacity: theme === "dark" ? 1 : 0,
-                }}
-              />
-              <canvas
-                ref={canvasLightRef}
-                className="absolute inset-0 h-full w-full transition-opacity duration-700 ease-cinematic"
-                style={{
-                  mixBlendMode: "multiply",
-                  opacity: theme === "light" ? 1 : 0,
-                }}
-              />
-            </div>
-          </div>
-
+      <section
+        ref={heroSectionRef}
+        className="relative z-10 transition-opacity duration-700 ease-cinematic"
+        style={{ opacity: heroIntroReady ? 1 : 0 }}
+      >
+        <div ref={heroPinRef} className="pointer-events-none relative h-svh w-full overflow-hidden">
           {/* Bottom subtext */}
-          <div className="absolute inset-x-0 bottom-16 flex flex-col items-center gap-4 px-6 text-center md:bottom-24">
+          <div
+            className="absolute inset-x-0 bottom-16 flex flex-col items-center gap-4 px-6 text-center transition-opacity duration-500 ease-cinematic md:bottom-24"
+            style={{ opacity: 1 - storyFade }}
+          >
             <div
               className="transition-all duration-500 ease-cinematic"
               style={{ opacity: active.word ? 1 : 0, transform: active.word ? "translateY(0)" : "translateY(8px)" }}
@@ -963,7 +1087,6 @@ function Index() {
           className="pointer-events-none relative w-full overflow-visible md:h-svh md:overflow-hidden"
           style={{ opacity: storySectionOpacity }}
         >
-          <StorySectionBackground theme={theme} scale={storyBackgroundScale} opacity={1} />
           <div className="relative z-10 flex items-start justify-center px-4 pb-10 pt-24 md:absolute md:inset-0 md:items-start md:px-8 md:pt-[10vh] md:pb-10">
             <div className="w-full max-w-6xl">
               <div
@@ -1073,8 +1196,8 @@ function Index() {
           className="pointer-events-none relative h-svh w-full overflow-hidden"
           style={{ opacity: principlesFade }}
         >
-          <div className="absolute inset-0 flex items-center justify-center md:justify-start md:pl-[6vw]">
-            <div className="relative h-[50vh] w-[90vw] md:h-[82vh] md:w-[52vw]">
+          <div className="absolute inset-0 flex items-start justify-center md:items-center md:justify-start md:pl-[6vw]">
+            <div className="principles-globe relative">
               <canvas
                 ref={globeCanvasDarkRef}
                 className="absolute inset-0 h-full w-full transition-opacity duration-700 ease-cinematic"
@@ -1113,6 +1236,8 @@ function Index() {
           </div>
         </div>
       </section>
+
+      <ProductPortalSection />
     </div>
   );
 }

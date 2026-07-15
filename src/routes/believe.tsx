@@ -1,12 +1,51 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { useTheme } from "../lib/theme";
+import { LoadingOverlay } from "../components/LoadingOverlay";
+import { useTheme, type Theme } from "../lib/theme";
 
 export const Route = createFileRoute("/believe")({
   component: BelievePage,
 });
 
 const SCENE_SCROLL_HEIGHT_VH = 200;
+
+const BELIEVE_ASSETS = {
+  dark: {
+    sky: "/believe-pg/sky_night.webp",
+    skyMobile: "/believe-pg/sky_night_mobile.webp",
+    city: "/believe-pg/city-night.webp",
+    person: "/believe-pg/person-night.webp",
+  },
+  light: {
+    sky: "/believe-pg/sky-day.webp",
+    skyMobile: "/believe-pg/sky-day-mobile.webp",
+    city: "/believe-pg/city-day.webp",
+    person: "/believe-pg/person.webp",
+  },
+} satisfies Record<Theme, { sky: string; skyMobile: string; city: string; person: string }>;
+
+function loadImage(src: string): Promise<void> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.decoding = "async";
+    img.src = src;
+    const done = () => resolve();
+    img.onload = () => {
+      if (typeof img.decode === "function") {
+        img.decode().then(done).catch(done);
+      } else {
+        done();
+      }
+    };
+    img.onerror = done;
+  });
+}
+
+function getGateSkySrc(theme: Theme): string {
+  const assets = BELIEVE_ASSETS[theme];
+  const isDesktop = window.matchMedia("(min-width: 768px)").matches;
+  return isDesktop ? assets.sky : assets.skyMobile;
+}
 
 const BELIEVE_TAGLINE_LINES = [
   "Easy by nature.",
@@ -123,7 +162,11 @@ function setLineIfChanged(
 }
 
 function BelievePage() {
-  const { theme } = useTheme();
+  const { theme, themeReady } = useTheme();
+  const [loadProgress, setLoadProgress] = useState(0);
+  const [believeIntroReady, setBelieveIntroReady] = useState(false);
+  const [loaderHidden, setLoaderHidden] = useState(false);
+  const [ready, setReady] = useState(false);
   const [skyVisible, setSkyVisible] = useState(false);
   const [cityOpacity, setCityOpacity] = useState(0);
   const [personOpacity, setPersonOpacity] = useState(0);
@@ -134,6 +177,7 @@ function BelievePage() {
 
   const sceneSectionRef = useRef<HTMLElement | null>(null);
   const scenePinRef = useRef<HTMLDivElement | null>(null);
+  const themeRef = useRef<Theme>("dark");
 
   // Always start this scene from the top on reload.
   useEffect(() => {
@@ -146,14 +190,68 @@ function BelievePage() {
     };
   }, []);
 
-  // Sky fades in immediately when the page loads.
   useEffect(() => {
-    const rafId = window.requestAnimationFrame(() => setSkyVisible(true));
-    return () => window.cancelAnimationFrame(rafId);
-  }, []);
+    themeRef.current = theme;
+  }, [theme]);
+
+  // Preload scene layers: sky gate first, then remaining active theme, then secondary.
+  useEffect(() => {
+    if (!themeReady) return;
+
+    let cancelled = false;
+    setBelieveIntroReady(false);
+    setLoaderHidden(false);
+    setReady(false);
+    setLoadProgress(0);
+    setSkyVisible(false);
+
+    const primary: Theme = themeRef.current;
+    const secondary: Theme = primary === "dark" ? "light" : "dark";
+    const primaryAssets = BELIEVE_ASSETS[primary];
+    const secondaryAssets = BELIEVE_ASSETS[secondary];
+
+    (async () => {
+      // Pass 0: sky gate for active theme + viewport
+      await loadImage(getGateSkySrc(primary));
+      if (cancelled) return;
+
+      setBelieveIntroReady(true);
+      setSkyVisible(true);
+      setReady(true);
+
+      // Pass 1: remaining active theme assets
+      const remainingPrimary = [
+        primaryAssets.city,
+        primaryAssets.person,
+        getGateSkySrc(primary) === primaryAssets.sky
+          ? primaryAssets.skyMobile
+          : primaryAssets.sky,
+      ];
+      let loaded = 0;
+      for (const src of remainingPrimary) {
+        await loadImage(src);
+        if (cancelled) return;
+        loaded++;
+        setLoadProgress(loaded / remainingPrimary.length);
+      }
+
+      setLoadProgress(1);
+
+      // Pass 2: secondary theme (background)
+      void loadImage(secondaryAssets.sky);
+      void loadImage(secondaryAssets.skyMobile);
+      void loadImage(secondaryAssets.city);
+      void loadImage(secondaryAssets.person);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [themeReady, theme]);
 
   // Scroll-driven reveal for city then person (GSAP + Lenis).
   useEffect(() => {
+    if (!ready) return;
     let cleanup = () => {};
     let mounted = true;
 
@@ -222,19 +320,32 @@ function BelievePage() {
       mounted = false;
       cleanup();
     };
-  }, []);
+  }, [ready]);
+
+  const darkAssets = BELIEVE_ASSETS.dark;
+  const lightAssets = BELIEVE_ASSETS.light;
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-[var(--background)]">
-      <section ref={sceneSectionRef} className="relative z-10">
+      <LoadingOverlay
+        introReady={believeIntroReady}
+        loaderHidden={loaderHidden}
+        loadProgress={loadProgress}
+        onTransitionEnd={() => setLoaderHidden(true)}
+      />
+      <section
+        ref={sceneSectionRef}
+        className="relative z-10 transition-opacity duration-700 ease-cinematic"
+        style={{ opacity: believeIntroReady ? 1 : 0 }}
+      >
         <div ref={scenePinRef} className="relative h-svh w-full overflow-hidden">
           <SceneLayerSet
             active={theme === "dark"}
             layout={BELIEVE_SCENE_LAYOUTS.dark}
-            skySrc="/believe-pg/sky_night.png"
-            skySrcMobile="/believe-pg/sky_night_mobile.PNG"
-            citySrc="/believe-pg/city-night.png"
-            personSrc="/believe-pg/person-night.png"
+            skySrc={darkAssets.sky}
+            skySrcMobile={darkAssets.skyMobile}
+            citySrc={darkAssets.city}
+            personSrc={darkAssets.person}
             skyVisible={skyVisible}
             cityOpacity={cityOpacity}
             personOpacity={personOpacity}
@@ -242,10 +353,10 @@ function BelievePage() {
           <SceneLayerSet
             active={theme === "light"}
             layout={BELIEVE_SCENE_LAYOUTS.light}
-            skySrc="/believe-pg/sky-day.png"
-            skySrcMobile="/believe-pg/sky-day-mobile.PNG"
-            citySrc="/believe-pg/city_day.png"
-            personSrc="/believe-pg/person.png"
+            skySrc={lightAssets.sky}
+            skySrcMobile={lightAssets.skyMobile}
+            citySrc={lightAssets.city}
+            personSrc={lightAssets.person}
             skyVisible={skyVisible}
             cityOpacity={cityOpacity}
             personOpacity={personOpacity}
@@ -336,7 +447,7 @@ function SceneLayerSet({
   const personOffsetY = isDesktop ? layout.person.desktopOffsetY : 0;
   const skyStyle = {
     opacity: skyVisible ? 1 : 0,
-    transition: "opacity 1200ms cubic-bezier(0.22, 1, 0.36, 1)",
+    transition: "opacity 700ms cubic-bezier(0.22, 1, 0.36, 1)",
   };
 
   return (

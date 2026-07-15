@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sharp Eye | Hexaflo</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Michroma&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script id="tailwind-config">
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            colors: {
+              primary: '#2D7BFF',
+              'primary-soft': '#5B9BFF',
+              secondary: '#D4AF7A',
+              'status-green': '#97C459',
+              'status-amber': '#EF9F27',
+              'status-red': '#E24B4A',
+              surface: '#080F17',
+              'surface-2': '#0D1520',
+              'surface-3': '#121C2A',
+              text: '#DCE3EF',
+              'text-soft': '#94A3B8',
+              line: 'rgba(255,255,255,0.12)',
+              muted: '#64748B',
+              heading: '#F2E6D4'
+            },
+            fontFamily: {
+              display: ['Michroma', 'sans-serif'],
+              body: ['Michroma', 'sans-serif'],
+              mono: ['JetBrains Mono', 'monospace']
+            },
+            spacing: {
+              gutter: 'clamp(1.2rem, 4vw, 2.5rem)',
+              'section-lg': '5rem',
+              'section-sm': '3.5rem',
+              'container-max': '960px'
+            },
+            borderRadius: {
+              xl: '1.5rem',
+              lg: '1rem',
+              md: '0.75rem'
+            }
+          }
+        }
+      };
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@studio-freight/lenis@1.0.42/dist/lenis.min.js"></script>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #080F17;
+        --surface: #0D1520;
+        --surface-2: #121C2A;
+        --surface-3: #182334;
+        --text: #DCE3EF;
+        --text-soft: #94A3B8;
+        --heading: #F2E6D4;
+        --line: rgba(255,255,255,0.12);
+        --line-strong: rgba(255,255,255,0.2);
+        --primary: #2D7BFF;
+        --primary-soft: #5B9BFF;
+        --secondary: #D4AF7A;
+        --status-green: #97C459;
+        --status-amber: #EF9F27;
+        --status-red: #E24B4A;
+        --muted: #64748B;
+        --panel-bg: rgba(13, 21, 32, 0.72);
+        --panel-border: rgba(255,255,255,0.14);
+        --panel-shadow: rgba(2, 6, 23, 0.55);
+      }
+
+      body.theme-light {
+        color-scheme: light;
+        --bg: #F5F0EB;
+        --surface: #FFFFFF;
+        --surface-2: #F7F2EA;
+        --surface-3: #EFE5D9;
+        --text: #4A5568;
+        --text-soft: #6B7280;
+        --heading: #1A1A2E;
+        --line: rgba(0, 0, 0, 0.1);
+        --line-strong: rgba(0, 0, 0, 0.16);
+        --primary: #2D7BFF;
+        --primary-soft: #5B9BFF;
+        --secondary: #B8956A;
+        --status-green: #5B8F34;
+        --status-amber: #B96F16;
+        --status-red: #B84A49;
+        --muted: #7C8A9E;
+        --panel-bg: rgba(255, 255, 255, 0.78);
+        --panel-border: rgba(0, 0, 0, 0.1);
+        --panel-shadow: rgba(0, 0, 0, 0.08);
+      }
+
+      html {
+        scroll-behavior: auto;
+        font-size: 15px;
+      }
+
+      html.lenis,
+      html.lenis body {
+        height: auto;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: var(--bg);
+        color: var(--text);
+        font-family: 'Michroma', sans-serif;
+        line-height: 1.85;
+        letter-spacing: 0.01em;
+        overflow-x: hidden;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        transition: background 0.4s ease, color 0.4s ease;
+      }
+
+      .material-symbols-outlined {
+        font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      }
+
+      .bg-video,
+      .bg-video-alt {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        mix-blend-mode: screen;
+        opacity: 0;
+        z-index: 0;
+        pointer-events: none;
+        filter: saturate(0.7) contrast(1.04);
+        background: var(--bg);
+        transition: opacity 1.2s ease;
+      }
+
+      .bg-video-alt {
+        opacity: 0;
+      }
+
+      .bg-video.is-ready {
+        opacity: 0.45;
+      }
+
+      .grain {
+        position: fixed;
+        inset: -50%;
+        z-index: 2;
+        pointer-events: none;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+        opacity: 0.06;
+        mix-blend-mode: screen;
+      }
+
+      .glow-layer {
+        position: fixed;
+        inset: 0;
+        z-index: 1;
+        pointer-events: none;
+        background:
+          radial-gradient(circle at 20% 15%, rgba(45, 123, 255, 0.16), transparent 30%),
+          radial-gradient(circle at 80% 80%, rgba(45, 123, 255, 0.08), transparent 35%),
+          linear-gradient(180deg, rgba(255,255,255,0.02), transparent 30%, rgba(0,0,0,0.1));
+      }
+
+      .nav-shell {
+        position: fixed;
+        inset: 0 0 auto;
+        z-index: 50;
+        border-bottom: 1px solid var(--line);
+        background: color-mix(in srgb, var(--bg) 78%, transparent);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+      }
+
+      .panel {
+        border: 1px solid var(--panel-border);
+        background: var(--panel-bg);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        box-shadow: 0 25px 70px -35px var(--panel-shadow), 0 0 30px 4px rgba(45, 123, 255, 0.14), 0 0 70px 14px rgba(45, 123, 255, 0.1);
+        transition: box-shadow 0.35s ease, transform 0.35s ease;
+      }
+
+      .feature-card {
+        transition: transform 0.35s ease, box-shadow 0.35s ease;
+      }
+
+      .feature-card:hover {
+        transform: translateY(-6px);
+        box-shadow: 0 30px 80px -30px var(--panel-shadow), 0 0 34px 6px rgba(45, 123, 255, 0.26), 0 0 90px 20px rgba(45, 123, 255, 0.18);
+      }
+
+      .observer {
+        position: fixed;
+        right: clamp(1rem, 2vw, 1.8rem);
+        bottom: clamp(1rem, 2vw, 1.8rem);
+        width: clamp(156px, 23.4vw, 312px);
+        z-index: 20;
+        pointer-events: none;
+        opacity: 0.8;
+        mix-blend-mode: screen;
+        filter: drop-shadow(0 0 22px rgba(45, 123, 255, 0.22));
+        animation: breathe 4.5s ease-in-out infinite;
+      }
+
+      .observer img {
+        width: 200%;
+        height: auto;
+        display: block;
+        filter: saturate(0.95);
+      }
+
+      .neural-pathway {
+        position: absolute;
+        left: 50%;
+        top: 0;
+        height: 100%;
+        width: 2px;
+        transform: translateX(-50%);
+        z-index: 0;
+      }
+
+      .neural-pathway::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        background: linear-gradient(180deg, rgba(45,123,255,0.55), rgba(45,123,255,0.1));
+        border-left: 2px solid rgba(45, 123, 255, 0.65);
+        box-shadow: 0 0 18px 3px rgba(45,123,255,0.55);
+      }
+
+      .node {
+        position: absolute;
+        left: 50%;
+        width: 10px;
+        height: 10px;
+        border-radius: 999px;
+        background: rgba(45,123,255,0.3);
+        border: 1px solid rgba(45,123,255,0.4);
+        transform: translate(-50%, -50%);
+        box-shadow: 0 0 10px 1px rgba(45,123,255,0.3);
+        transition: transform 0.5s ease, background 0.5s ease, box-shadow 0.5s ease, opacity 0.5s ease;
+      }
+
+      .node.active {
+        background: var(--primary);
+        box-shadow: 0 0 34px 6px rgba(45,123,255,0.8);
+        transform: translate(-50%, -50%) scale(1.35);
+      }
+
+      .node-pulse {
+        position: absolute;
+        left: 50%;
+        width: 26px;
+        height: 26px;
+        border-radius: 999px;
+        transform: translate(-50%, -50%);
+        border: 2px solid rgba(45,123,255,0.75);
+        background: rgba(45,123,255,0.35);
+        box-shadow: 0 0 32px 6px rgba(45,123,255,0.65), 0 0 60px 14px rgba(45,123,255,0.3);
+        animation: pulse 2.8s ease-in-out infinite;
+        pointer-events: none;
+      }
+
+      .status-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.35rem 0.7rem;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.66rem;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        background: rgba(255,255,255,0.02);
+      }
+
+      .badge-dot {
+        width: 0.5rem;
+        height: 0.5rem;
+        border-radius: 999px;
+        display: inline-block;
+        animation: pulse 1.6s ease-in-out infinite;
+      }
+
+      .signal-line {
+        position: absolute;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+      }
+
+      .signal-bullet {
+        position: absolute;
+        width: 10px;
+        height: 10px;
+        border-radius: 999px;
+        background: var(--primary);
+        box-shadow: 0 0 25px rgba(45,123,255,0.65);
+        transform: translate(-50%, -50%);
+      }
+
+      .journey-rail {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 0;
+        overflow: visible;
+        pointer-events: none;
+      }
+
+      .journey-rail path {
+        fill: none;
+        stroke: rgba(45, 123, 255, 0.5);
+        stroke-width: 2;
+        vector-effect: non-scaling-stroke;
+        filter: drop-shadow(0 0 8px rgba(45, 123, 255, 0.5));
+      }
+
+      .journey-node {
+        position: absolute;
+        width: 10px;
+        height: 10px;
+        border-radius: 999px;
+        background: var(--primary);
+        box-shadow: 0 0 14px 2px rgba(45,123,255,0.6);
+        transform: translate(-50%, -50%);
+        z-index: 1;
+      }
+
+      .journey-pulse {
+        position: absolute;
+        left: 14%;
+        top: 7%;
+        width: 16px;
+        height: 16px;
+        border-radius: 999px;
+        background: radial-gradient(circle, rgba(255,255,255,0.95), var(--primary) 65%);
+        box-shadow: 0 0 22px 6px rgba(45,123,255,0.85), 0 0 42px 12px rgba(45,123,255,0.35);
+        transform: translate(-50%, -50%);
+        z-index: 2;
+        pointer-events: none;
+        animation: journey-travel 3s linear infinite;
+      }
+
+      @keyframes journey-travel {
+        0% { top: 7%; left: 14%; opacity: 0; }
+        8% { opacity: 1; }
+        46% { top: 50%; left: 86%; }
+        92% { top: 93%; left: 14%; opacity: 1; }
+        100% { top: 93%; left: 14%; opacity: 0; }
+      }
+
+      .video-shell::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(180deg, rgba(8,15,23,0.05), rgba(8,15,23,0.6));
+        pointer-events: none;
+      }
+
+      .video-shell video {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+        filter: grayscale(1) contrast(1.05) saturate(0.75);
+        transition: filter 0.8s ease;
+      }
+
+      .video-shell video.active {
+        filter: grayscale(0) contrast(1.08) saturate(1);
+      }
+
+      .video-shell {
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+      }
+
+      .video-shell:hover {
+        transform: scale(1.06);
+        box-shadow: 0 20px 55px -18px rgba(2, 6, 23, 0.55), 0 0 36px 8px rgba(45, 123, 255, 0.3), 0 0 90px 22px rgba(45, 123, 255, 0.18);
+        z-index: 5;
+      }
+
+      #whatsappVideo {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+
+      .flow-card {
+        transform-origin: center center;
+        will-change: transform, opacity, filter;
+      }
+
+      .flow-card.is-active {
+        z-index: 2;
+      }
+
+      .flow-progress {
+        display: flex;
+        justify-content: center;
+        gap: 0.45rem;
+        margin-bottom: 2rem;
+      }
+
+      .progress-dot {
+        width: 0.7rem;
+        height: 0.7rem;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        background: rgba(255,255,255,0.16);
+        transition: transform 0.4s ease, background 0.4s ease, box-shadow 0.4s ease;
+      }
+
+      .progress-dot.is-active {
+        background: var(--primary);
+        box-shadow: 0 0 18px rgba(45,123,255,0.45);
+        transform: scale(1.2);
+      }
+
+      .breath-ring {
+        animation: ring 1.8s ease-in-out infinite;
+      }
+
+      .text-shadow-soft {
+        text-shadow: 0 0 35px rgba(45,123,255,0.12);
+      }
+
+      @keyframes breathe {
+        0%, 100% { opacity: 0.76; transform: translateY(0); }
+        50% { opacity: 1; transform: translateY(-4px); }
+      }
+
+      @keyframes pulse {
+        0%, 100% { opacity: 0.2; transform: translate(-50%, -50%) scale(0.9); }
+        50% { opacity: 0.9; transform: translate(-50%, -50%) scale(1.2); }
+      }
+
+      @keyframes ring {
+        0%, 100% { opacity: 0.5; transform: scale(0.95); }
+        50% { opacity: 0.95; transform: scale(1.03); }
+      }
+
+      @media (max-width: 767px) {
+        .observer {
+          width: clamp(90px, 30vw, 140px);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.01ms !important;
+          scroll-behavior: auto !important;
+        }
+      }
+    </style>
+  </head>
+  <body class="theme-dark">
+    <video class="bg-video" id="bgNetwork" autoplay muted loop playsinline preload="auto">
+      <source src="bg-network.mp4" type="video/mp4" />
+    </video>
+    <video class="bg-video-alt" id="bgGlobe" muted loop playsinline preload="auto">
+      <source src="bg-globe.mp4" type="video/mp4" />
+    </video>
+    <div class="grain"></div>
+    <div class="glow-layer"></div>
+
+    <div class="observer">
+      <img src="obs2.png" alt="Observer silhouette" />
+    </div>
+
+    <nav class="nav-shell">
+      <div class="mx-auto flex max-w-[960px] items-center justify-between px-gutter py-5">
+        <a href="#hero" class="font-display text-[0.95rem] uppercase tracking-[0.22em] text-[var(--primary)]">Hexaflo</a>
+        <div class="hidden items-center gap-7 md:flex">
+          <a href="#visual-flow" class="border-b border-[var(--primary)] pb-1 text-[0.75rem] font-semibold uppercase tracking-[0.2em] text-[var(--primary)]">Sharp Eye</a>
+          <a href="#signal-flow" class="text-[0.75rem] font-semibold uppercase tracking-[0.2em] text-[var(--text-soft)] transition hover:text-[var(--primary)]">Pulse</a>
+          <a href="#finale" class="text-[0.75rem] font-semibold uppercase tracking-[0.2em] text-[var(--text-soft)] transition hover:text-[var(--primary)]">Begin</a>
+        </div>
+        <button id="themeToggle" class="rounded-full border border-[var(--line)] bg-[color:var(--surface)]/70 p-2 text-[var(--heading)] transition hover:opacity-90" aria-label="Toggle theme">
+          <span class="material-symbols-outlined text-[1.05rem]">dark_mode</span>
+        </button>
+      </div>
+    </nav>
+
+    <main class="relative z-10">
+      <section id="hero" class="relative flex min-h-screen items-center justify-center overflow-hidden px-gutter py-24">
+        <div class="relative z-10 mx-auto flex max-w-[760px] flex-col items-center text-center">
+          <p class="mb-4 font-mono text-[0.7rem] uppercase tracking-[0.3em] text-[var(--primary)]">Observational intelligence</p>
+          <h1 class="mb-6 font-display text-[clamp(2.2rem,5vw,3.5rem)] leading-[1.15] tracking-[0.02em] text-[var(--heading)]">SHARP EYE™</h1>
+          <p class="mb-8 max-w-[38rem] text-[clamp(1rem,1.8vw,1.2rem)] font-light leading-[1.6] text-[var(--text-soft)]">
+            Visual intelligence that detects what matters — before it becomes disruption.
+          </p>
+          <div class="flex flex-col gap-4 sm:flex-row">
+            <a href="#visual-flow" class="rounded-full border border-[var(--primary)] bg-[linear-gradient(135deg,var(--primary),var(--primary-soft))] px-7 py-3.5 text-[0.72rem] font-semibold uppercase tracking-[0.2em] text-white shadow-[0_0_24px_rgba(45,123,255,0.25)] transition hover:-translate-y-0.5 hover:shadow-[0_0_40px_rgba(45,123,255,0.33)]">Send your signal</a>
+            <a href="#signal-flow" class="rounded-full border border-[var(--line)] px-7 py-3.5 text-[0.72rem] font-semibold uppercase tracking-[0.2em] text-[var(--heading)] transition hover:bg-[color:var(--surface)]/70">Learn Protocol</a>
+          </div>
+        </div>
+        <div class="pointer-events-none absolute bottom-0 left-1/2 h-[45vh] w-[130%] -translate-x-1/2 rounded-full bg-[radial-gradient(circle,_rgba(45,123,255,0.16),_transparent_65%)] blur-[120px]"></div>
+      </section>
+
+      <section id="visual-flow" class="relative overflow-hidden px-gutter py-[5rem] sm:py-[6rem]">
+        <div class="mx-auto max-w-[960px]">
+          <div class="mb-20 text-center">
+            <p class="mb-3 font-mono text-[0.7rem] uppercase tracking-[0.3em] text-[var(--primary)]">Visual Flow</p>
+            <h2 class="font-display text-[clamp(1.5rem,3vw,2rem)] text-[var(--heading)]">Neural Pathway</h2>
+            <div class="flow-progress" aria-label="industry progress">
+              <span class="progress-dot is-active"></span>
+              <span class="progress-dot"></span>
+              <span class="progress-dot"></span>
+              <span class="progress-dot"></span>
+              <span class="progress-dot"></span>
+            </div>
+          </div>
+
+          <div class="relative min-h-[1700px] sm:min-h-[2100px]">
+            <div class="neural-pathway">
+              <div class="node-pulse" id="pathPulse"></div>
+              <div class="node" style="top: 13%;"></div>
+              <div class="node" style="top: 33%;"></div>
+              <div class="node" style="top: 53%;"></div>
+              <div class="node" style="top: 73%;"></div>
+              <div class="node" style="top: 92%;"></div>
+            </div>
+
+            <div class="flow-step relative z-10 mb-24 sm:mb-32" data-index="0">
+              <div class="grid items-center gap-8 md:grid-cols-2">
+                <div class="order-2 md:order-1">
+                  <div class="flow-card panel rounded-[1.25rem] p-5 sm:p-6">
+                    <div class="mb-4 flex items-center justify-between">
+                      <div class="flex items-center gap-2">
+                        <span class="badge-dot bg-[var(--status-green)]"></span>
+                        <span class="font-mono text-[0.62rem] uppercase tracking-[0.16em] text-[var(--text-soft)]">Warehouse</span>
+                      </div>
+                      <span class="font-mono text-[0.7rem] uppercase tracking-[0.16em] text-[var(--primary)]">CAM_042</span>
+                    </div>
+                    <div class="video-shell relative aspect-video overflow-hidden rounded-[0.9rem]">
+                      <video class="feed-video" muted playsinline preload="none" poster="thumb-warehouse.jpg" data-src="warehouse.mp4"></video>
+                      <div class="absolute left-3 top-3 rounded-md border border-[var(--status-green)]/60 bg-black/35 px-2 py-1.5">
+                        <div class="font-mono text-[0.6rem] uppercase tracking-[0.16em] text-[var(--status-green)]">PPE: DETECTED</div>
+                      </div>
+                      <div class="absolute bottom-3 right-3 rounded-md border border-[var(--status-amber)]/60 bg-black/35 px-2 py-1.5">
+                        <div class="font-mono text-[0.6rem] uppercase tracking-[0.16em] text-[var(--status-amber)]">CONGESTION: WARNING</div>
+                      </div>
+                    </div>
+                    <div class="mt-4">
+                      <p class="mb-2 font-semibold text-[var(--heading)]">Automated Compliance</p>
+                      <p class="text-sm leading-[1.6] text-[var(--text-soft)]">Real-time monitoring of safety gear and path clarity, ensuring zero-incident operations.</p>
+                    </div>
+                  </div>
+                </div>
+                <div class="order-1 text-left md:pl-8 md:text-right">
+                  <p class="mb-3 font-mono text-[0.7rem] uppercase tracking-[0.25em] text-[var(--primary)]">Sector 7-B</p>
+                  <h3 class="mb-4 font-semibold text-[1.1rem] text-[var(--heading)]">The warehouse route stays calm under pressure.</h3>
+                  <p class="text-sm leading-[1.7] text-[var(--text-soft)]">From forklift routes to pedestrian paths, the system distinguishes actionable motion from routine movement.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="flow-step relative z-10 mb-24 sm:mb-32" data-index="1">
+              <div class="grid items-center gap-8 md:grid-cols-2">
+                <div class="md:order-2">
+                  <div class="flow-card panel rounded-[1.25rem] p-5 sm:p-6">
+                    <div class="mb-4 flex items-center justify-between">
+                      <div class="flex items-center gap-2">
+                        <span class="badge-dot bg-[var(--status-amber)]"></span>
+                        <span class="font-mono text-[0.62rem] uppercase tracking-[0.16em] text-[var(--text-soft)]">Kitchen</span>
+                      </div>
+                      <span class="font-mono text-[0.7rem] uppercase tracking-[0.16em] text-[var(--primary)]">CAM_089</span>
+                    </div>
+                    <div class="video-shell relative aspect-video overflow-hidden rounded-[0.9rem]">
+                      <video class="feed-video" muted playsinline preload="none" poster="thumb-kitchen.jpg" data-src="kitchen.mp4"></video>
+                      <div class="breath-ring absolute left-1/2 top-1/2 h-20 w-20 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[var(--status-red)]/60"></div>
+                      <div class="absolute bottom-3 left-3 rounded-md border border-[var(--status-red)]/60 bg-black/35 px-2 py-1.5">
+                        <div class="font-mono text-[0.6rem] uppercase tracking-[0.16em] text-[var(--status-red)]">SPILL DETECTED</div>
+                      </div>
+                    </div>
+                    <div class="mt-4">
+                      <p class="mb-2 font-semibold text-[var(--heading)]">Hazard Mitigation</p>
+                      <p class="text-sm leading-[1.6] text-[var(--text-soft)]">Instant identification of liquid hazards and equipment blockages in fast-paced food service environments.</p>
+                    </div>
+                  </div>
+                </div>
+                <div class="md:order-1 text-left md:pr-8">
+                  <p class="mb-3 font-mono text-[0.7rem] uppercase tracking-[0.25em] text-[var(--primary)]">Station 4</p>
+                  <h3 class="mb-4 font-semibold text-[1.1rem] text-[var(--heading)]">A slip becomes visible before it becomes injury.</h3>
+                  <p class="text-sm leading-[1.7] text-[var(--text-soft)]">Silent alerts preserve calm while giving the team the signal they need at exactly the right moment.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="flow-step relative z-10 mb-24 sm:mb-32" data-index="2">
+              <div class="grid items-center gap-8 md:grid-cols-2">
+                <div class="order-2 md:order-1">
+                  <div class="flow-card panel rounded-[1.25rem] p-5 sm:p-6">
+                    <div class="mb-4 flex items-center justify-between">
+                      <div class="flex items-center gap-2">
+                        <span class="badge-dot bg-[var(--status-green)]"></span>
+                        <span class="font-mono text-[0.62rem] uppercase tracking-[0.16em] text-[var(--text-soft)]">Construction</span>
+                      </div>
+                      <span class="font-mono text-[0.7rem] uppercase tracking-[0.16em] text-[var(--primary)]">CAM_117</span>
+                    </div>
+                    <div class="video-shell relative aspect-video overflow-hidden rounded-[0.9rem]">
+                      <video class="feed-video" muted playsinline preload="none" poster="thumb-construction.jpg" data-src="construction.mp4"></video>
+                      <div class="absolute left-3 top-3 rounded-md border border-[var(--status-green)]/60 bg-black/35 px-2 py-1.5">
+                        <div class="font-mono text-[0.6rem] uppercase tracking-[0.16em] text-[var(--status-green)]">PPE: DETECTED</div>
+                      </div>
+                      <div class="absolute bottom-3 right-3 rounded-md border border-[var(--status-red)]/60 bg-black/35 px-2 py-1.5">
+                        <div class="font-mono text-[0.6rem] uppercase tracking-[0.16em] text-[var(--status-red)]">NO HARDHAT</div>
+                      </div>
+                    </div>
+                    <div class="mt-4">
+                      <p class="mb-2 font-semibold text-[var(--heading)]">Site Safety</p>
+                      <p class="text-sm leading-[1.6] text-[var(--text-soft)]">Daily site movement is continuously translated into operational confidence and compliance signals.</p>
+                    </div>
+                  </div>
+                </div>
+                <div class="order-1 text-left md:pl-8 md:text-right">
+                  <p class="mb-3 font-mono text-[0.7rem] uppercase tracking-[0.25em] text-[var(--primary)]">Site A</p>
+                  <h3 class="mb-4 font-semibold text-[1.1rem] text-[var(--heading)]">A rhythm of protection emerges in the field.</h3>
+                  <p class="text-sm leading-[1.7] text-[var(--text-soft)]">Observation is grounded in context, preserving human oversight while exposing risk early.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="flow-step relative z-10 mb-24 sm:mb-32" data-index="3">
+              <div class="grid items-center gap-8 md:grid-cols-2">
+                <div class="md:order-2">
+                  <div class="flow-card panel rounded-[1.25rem] p-5 sm:p-6">
+                    <div class="mb-4 flex items-center justify-between">
+                      <div class="flex items-center gap-2">
+                        <span class="badge-dot bg-[var(--status-amber)]"></span>
+                        <span class="font-mono text-[0.62rem] uppercase tracking-[0.16em] text-[var(--text-soft)]">Retail</span>
+                      </div>
+                      <span class="font-mono text-[0.7rem] uppercase tracking-[0.16em] text-[var(--primary)]">CAM_203</span>
+                    </div>
+                    <div class="video-shell relative aspect-video overflow-hidden rounded-[0.9rem]">
+                      <video class="feed-video" muted playsinline preload="none" poster="thumb-retail.jpg" data-src="retail.mp4"></video>
+                      <div class="absolute bottom-3 left-3 rounded-md border border-[var(--status-amber)]/60 bg-black/35 px-2 py-1.5">
+                        <div class="font-mono text-[0.6rem] uppercase tracking-[0.16em] text-[var(--status-amber)]">QUEUE BUILD-UP</div>
+                      </div>
+                    </div>
+                    <div class="mt-4">
+                      <p class="mb-2 font-semibold text-[var(--heading)]">Flow Analysis</p>
+                      <p class="text-sm leading-[1.6] text-[var(--text-soft)]">Customer movement and congestion are translated into operational guidance in real time.</p>
+                    </div>
+                  </div>
+                </div>
+                <div class="md:order-1 text-left md:pr-8">
+                  <p class="mb-3 font-mono text-[0.7rem] uppercase tracking-[0.25em] text-[var(--primary)]">Store 12</p>
+                  <h3 class="mb-4 font-semibold text-[1.1rem] text-[var(--heading)]">Crowds gather, but the signal stays clear.</h3>
+                  <p class="text-sm leading-[1.7] text-[var(--text-soft)]">The system reads the room with the calm precision of a well-trained operator.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="flow-step relative z-10" data-index="4">
+              <div class="grid items-center gap-8 md:grid-cols-2">
+                <div class="order-2 md:order-1">
+                  <div class="flow-card panel rounded-[1.25rem] p-5 sm:p-6">
+                    <div class="mb-4 flex items-center justify-between">
+                      <div class="flex items-center gap-2">
+                        <span class="badge-dot bg-[var(--status-amber)]"></span>
+                        <span class="font-mono text-[0.62rem] uppercase tracking-[0.16em] text-[var(--text-soft)]">Factory</span>
+                      </div>
+                      <span class="font-mono text-[0.7rem] uppercase tracking-[0.16em] text-[var(--primary)]">CAM_311</span>
+                    </div>
+                    <div class="video-shell relative aspect-video overflow-hidden rounded-[0.9rem]">
+                      <video class="feed-video" muted playsinline preload="none" poster="thumb-factory.jpg" data-src="factory.mp4"></video>
+                      <div class="absolute bottom-3 left-3 rounded-md border border-[var(--status-amber)]/60 bg-black/35 px-2 py-1.5">
+                        <div class="font-mono text-[0.6rem] uppercase tracking-[0.16em] text-[var(--status-amber)]">MACHINE: MONITOR</div>
+                      </div>
+                    </div>
+                    <div class="mt-4">
+                      <p class="mb-2 font-semibold text-[var(--heading)]">Predictive Flow</p>
+                      <p class="text-sm leading-[1.6] text-[var(--text-soft)]">Subtle drift in processing is flagged before it becomes downtime or cost.</p>
+                    </div>
+                  </div>
+                </div>
+                <div class="order-1 text-left md:pl-8 md:text-right">
+                  <p class="mb-3 font-mono text-[0.7rem] uppercase tracking-[0.25em] text-[var(--primary)]">Plant 3</p>
+                  <h3 class="mb-4 font-semibold text-[1.1rem] text-[var(--heading)]">The final node turns signal into rhythm.</h3>
+                  <p class="text-sm leading-[1.7] text-[var(--text-soft)]">Our system reads operational flow with enough nuance to protect continuity and performance.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="signal-flow" class="relative overflow-hidden px-gutter py-[5rem] sm:py-[6rem]">
+        <div class="mx-auto max-w-[960px] text-center">
+          <p class="mb-3 font-mono text-[0.7rem] uppercase tracking-[0.3em] text-[var(--primary)]">The Signal Flow</p>
+          <h2 class="mb-4 font-display text-[clamp(1.5rem,3vw,2rem)] text-[var(--heading)]">From observation to action in milliseconds.</h2>
+          <p class="mx-auto mb-12 max-w-[34rem] text-[1rem] leading-[1.7] text-[var(--text-soft)]">A calm pathway from vision to awareness to action — designed to feel like an extension of your best operator.</p>
+          <div class="grid gap-6 md:grid-cols-3">
+            <div class="panel feature-card rounded-[1.25rem] p-6 text-left">
+              <div class="mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-[var(--line)] bg-[color:var(--surface)]/70 text-[var(--primary)]">
+                <span class="material-symbols-outlined text-[1.5rem]">visibility</span>
+              </div>
+              <h3 class="mb-2 font-semibold text-[var(--heading)]">AI Observes</h3>
+              <p class="text-sm leading-[1.7] text-[var(--text-soft)]">Cinematic scene understanding runs continuously, isolating what matters from noise.</p>
+            </div>
+            <div class="panel feature-card rounded-[1.25rem] p-6 text-left">
+              <div class="mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-[var(--line)] bg-[color:var(--surface)]/70 text-[var(--primary)]">
+                <span class="material-symbols-outlined text-[1.5rem]">notifications_active</span>
+              </div>
+              <h3 class="mb-2 font-semibold text-[var(--heading)]">Alert Generated</h3>
+              <p class="text-sm leading-[1.7] text-[var(--text-soft)]">The alert arrives with context, confidence, and precise operational meaning.</p>
+            </div>
+            <div class="panel feature-card rounded-[1.25rem] p-6 text-left">
+              <div class="mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-[var(--line)] bg-[color:var(--surface)]/70 text-[var(--primary)]">
+                <span class="material-symbols-outlined text-[1.5rem]">dashboard</span>
+              </div>
+              <h3 class="mb-2 font-semibold text-[var(--heading)]">Dashboard Sync</h3>
+              <p class="text-sm leading-[1.7] text-[var(--text-soft)]">The signal lands in your control surface with the calm confidence of a useful system.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="alert-journey" class="relative overflow-hidden px-gutter py-[5rem] sm:py-[6rem]">
+        <div class="mx-auto max-w-[960px]">
+          <div class="mb-16 text-center">
+            <p class="mb-3 font-mono text-[0.7rem] uppercase tracking-[0.3em] text-[var(--primary)]">Alert Journey</p>
+            <h2 class="font-display text-[clamp(1.5rem,3vw,2rem)] text-[var(--heading)]">Signal to hand in seconds.</h2>
+          </div>
+          <div class="panel relative overflow-hidden rounded-[1.4rem] p-6 sm:p-8">
+            <div class="signal-line" id="signalLine"></div>
+            <div class="absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(45,123,255,0.16),_transparent_45%)]"></div>
+            <div class="relative z-10 flex flex-col gap-8">
+              <div class="relative">
+                <svg class="journey-rail" viewBox="0 0 100 100" preserveAspectRatio="none">
+                  <path d="M 14 7 L 86 50 L 14 93" />
+                </svg>
+                <span class="journey-node" style="top: 7%; left: 14%;"></span>
+                <span class="journey-node" style="top: 50%; left: 86%;"></span>
+                <span class="journey-node" style="top: 93%; left: 14%;"></span>
+                <div class="journey-pulse"></div>
+
+                <div class="flex flex-col gap-10 sm:gap-12">
+                  <div class="flex justify-start">
+                    <div class="relative z-20 max-w-[420px] rounded-[1rem] border border-[var(--line)] bg-[color:var(--surface)]/70 p-5 shadow-[0_0_26px_rgba(45,123,255,0.14),0_0_60px_rgba(45,123,255,0.1)]">
+                      <p class="mb-4 font-mono text-[0.65rem] uppercase tracking-[0.2em] text-[var(--primary)]">Camera</p>
+                      <div class="relative aspect-video overflow-hidden rounded-[0.8rem] border border-[var(--line)]">
+                        <img src="thumb-warehouse.jpg" alt="CCTV camera feed" class="h-full w-full object-cover" />
+                        <div class="absolute left-3 top-3 flex items-center gap-1.5 rounded-full border border-[var(--status-red)]/60 bg-black/40 px-2.5 py-1">
+                          <span class="badge-dot bg-[var(--status-red)]"></span>
+                          <span class="font-mono text-[0.55rem] uppercase tracking-[0.16em] text-[var(--status-red)]">REC · CAM_042</span>
+                        </div>
+                      </div>
+                      <div class="mt-4 flex items-center gap-2">
+                        <span class="rounded-full border border-[var(--line)] px-2.5 py-1 text-[0.6rem] font-semibold uppercase tracking-[0.16em] text-[var(--text-soft)]">Captured on-site.</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="flex justify-end">
+                    <div class="relative z-20 max-w-[420px] rounded-[1rem] border border-[var(--line)] bg-[color:var(--surface)]/70 p-5 shadow-[0_0_26px_rgba(45,123,255,0.14),0_0_60px_rgba(45,123,255,0.1)]">
+                      <p class="mb-4 font-mono text-[0.65rem] uppercase tracking-[0.2em] text-[var(--primary)]">Dashboard</p>
+                      <div class="relative aspect-video overflow-hidden rounded-[0.8rem] border border-[var(--line)]">
+                        <video id="dashboardVideo" muted playsinline loop preload="metadata" poster="thumb-warehouse.jpg">
+                          <source src="dashboard.mp4" type="video/mp4" />
+                        </video>
+                      </div>
+                      <div class="mt-4 flex items-center gap-2">
+                        <span class="rounded-full border border-[var(--line)] px-2.5 py-1 text-[0.6rem] font-semibold uppercase tracking-[0.16em] text-[var(--text-soft)]">Understood in an instant.</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="flex justify-start">
+                    <div class="relative z-20 w-full max-w-[160px] rounded-[1.4rem] border border-[var(--line)] bg-[color:var(--surface)]/85 p-2 shadow-[0_0_40px_rgba(0,0,0,0.2),0_0_30px_rgba(45,123,255,0.16),0_0_70px_rgba(45,123,255,0.12)]">
+                      <p class="mb-1.5 pl-1 font-mono text-[0.55rem] uppercase tracking-[0.16em] text-[var(--primary)]">WhatsApp</p>
+                      <div class="relative aspect-[9/19] overflow-hidden rounded-[1rem]">
+                        <video id="whatsappVideo" muted playsinline loop preload="metadata" poster="thumb-warehouse.jpg">
+                          <source src="whatsapp.mp4" type="video/mp4" />
+                        </video>
+                        <div class="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--status-green)] text-[0.6rem] font-semibold text-black shadow-[0_2px_8px_rgba(0,0,0,0.35)]">✓</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-4 border-t border-[var(--line)] pt-6 md:flex-row md:items-center md:justify-between">
+                <div>
+                  <p class="font-mono text-[0.7rem] uppercase tracking-[0.24em] text-[var(--primary)]">Live flow</p>
+                  <p class="mt-2 text-[1rem] leading-[1.7] text-[var(--text-soft)]">The signal travels from the system into the operator surface with deliberate calm.</p>
+                </div>
+                <div class="rounded-full border border-[var(--line)] px-4 py-2 text-[0.68rem] font-semibold uppercase tracking-[0.2em] text-[var(--heading)]">In your hand. In seconds.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+     <section class="relative overflow-hidden px-gutter py-[5rem] sm:py-[6rem]">
+  <div class="mx-auto max-w-[960px] rounded-[1.75rem] border border-[var(--line)] bg-[color:var(--surface)]/50 p-8 shadow-[0_0_60px_rgba(0,0,0,0.14),0_0_34px_rgba(45,123,255,0.14),0_0_80px_rgba(45,123,255,0.1)] backdrop-blur-[16px] sm:p-12">
+    <div class="grid gap-10 md:grid-cols-[1.1fr_0.9fr] md:items-center">
+      <div>
+        <p class="mb-4 font-mono text-[0.7rem] uppercase tracking-[0.3em] text-[var(--primary)]">Human-centric design</p>
+        <h2 class="mb-5 font-display text-[clamp(1.7rem,3.5vw,2.3rem)] text-[var(--heading)]">Quiet Intelligence.</h2>
+        <p class="max-w-[32rem] text-[1rem] leading-[1.8] text-[var(--text-soft)]">
+          We don't replace oversight. We empower it. SHARP EYE™ acts as the silent partner that never blinks, providing your team with the cinematic depth and technical precision needed for professional operators.
+        </p>
+      </div>
+      <div class="flex justify-end">
+        <div class="relative w-full max-w-[360px] overflow-hidden rounded-[1.25rem] border border-[var(--line)] shadow-[0_0_26px_rgba(45,123,255,0.14),0_0_60px_rgba(45,123,255,0.12)]">
+          <div class="relative aspect-[4/5] w-full">
+            <img src="quiet-intelligence-bg.jpg" alt="A lone operator observing a digital intelligence environment" class="absolute inset-0 h-full w-full object-cover" />
+            <div class="absolute inset-0 bg-[linear-gradient(to_top,rgba(8,15,23,0.85),transparent_55%)]"></div>
+            <div class="absolute inset-x-4 top-4 flex items-center justify-between">
+              <span class="font-mono text-[0.64rem] uppercase tracking-[0.16em] text-[var(--primary)]" style="text-shadow:0 1px 4px #000">Observer</span>
+              <span class="status-chip"><span class="badge-dot bg-[var(--status-green)]"></span> LIVE</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+     <section id="finale" class="relative overflow-hidden px-gutter py-[6rem] sm:py-[8rem]">
+  <!-- ambient glow behind finale -->
+  <div class="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_50%_60%_at_50%_40%,rgba(45,123,255,0.12),transparent_70%)]"></div>
+
+  <div class="mx-auto max-w-[980px] text-center">
+    <!-- connecting eyebrow -->
+    <p class="mb-5 font-mono text-[0.7rem] uppercase tracking-[0.32em] text-[var(--primary)]">
+      One system · Every operation
+    </p>
+
+    <h2 class="mb-4 font-display text-[clamp(1.9rem,4.4vw,3rem)] tracking-[0.02em] text-[var(--heading)]">
+      SHARP&nbsp;EYE™
+    </h2>
+    <p class="mx-auto mb-14 max-w-[36rem] text-[1.05rem] font-light leading-[1.7] text-[var(--text-soft)]">
+      Intelligence that watches over every corner of your operation — so you see before others do.
+    </p>
+
+    <!-- capability pillars with connecting line -->
+    <div class="relative mb-16">
+      <!-- connecting hairline -->
+      <div class="pointer-events-none absolute left-0 right-0 top-[38px] hidden h-px bg-[linear-gradient(to_right,transparent,rgba(45,123,255,0.35),rgba(45,123,255,0.35),transparent)] sm:block"></div>
+
+      <div class="grid grid-cols-2 gap-5 sm:grid-cols-4">
+        <!-- Safety -->
+        <div class="group relative flex flex-col items-center">
+          <div class="relative z-10 mb-4 flex h-[76px] w-[76px] items-center justify-center rounded-full border border-[var(--line)] bg-[color:var(--surface)]/70 backdrop-blur-[10px] shadow-[0_0_26px_rgba(45,123,255,0.14)] transition duration-300 group-hover:-translate-y-1 group-hover:shadow-[0_0_34px_rgba(45,123,255,0.32)]">
+            <svg class="h-6 w-6 text-[var(--primary)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          </div>
+          <span class="font-display text-[0.82rem] tracking-[0.04em] text-[var(--heading)]">Safety</span>
+          <span class="mt-1 font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--text-soft)]">Protected</span>
+        </div>
+        <!-- Security -->
+        <div class="group relative flex flex-col items-center">
+          <div class="relative z-10 mb-4 flex h-[76px] w-[76px] items-center justify-center rounded-full border border-[var(--line)] bg-[color:var(--surface)]/70 backdrop-blur-[10px] shadow-[0_0_26px_rgba(45,123,255,0.14)] transition duration-300 group-hover:-translate-y-1 group-hover:shadow-[0_0_34px_rgba(45,123,255,0.32)]">
+            <svg class="h-6 w-6 text-[var(--primary)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+          </div>
+          <span class="font-display text-[0.82rem] tracking-[0.04em] text-[var(--heading)]">Security</span>
+          <span class="mt-1 font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--text-soft)]">Monitored</span>
+        </div>
+        <!-- Compliance -->
+        <div class="group relative flex flex-col items-center">
+          <div class="relative z-10 mb-4 flex h-[76px] w-[76px] items-center justify-center rounded-full border border-[var(--line)] bg-[color:var(--surface)]/70 backdrop-blur-[10px] shadow-[0_0_26px_rgba(45,123,255,0.14)] transition duration-300 group-hover:-translate-y-1 group-hover:shadow-[0_0_34px_rgba(45,123,255,0.32)]">
+            <svg class="h-6 w-6 text-[var(--primary)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          </div>
+          <span class="font-display text-[0.82rem] tracking-[0.04em] text-[var(--heading)]">Compliance</span>
+          <span class="mt-1 font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--text-soft)]">Verified</span>
+        </div>
+        <!-- Visibility -->
+        <div class="group relative flex flex-col items-center">
+          <div class="relative z-10 mb-4 flex h-[76px] w-[76px] items-center justify-center rounded-full border border-[var(--line)] bg-[color:var(--surface)]/70 backdrop-blur-[10px] shadow-[0_0_26px_rgba(45,123,255,0.14)] transition duration-300 group-hover:-translate-y-1 group-hover:shadow-[0_0_34px_rgba(45,123,255,0.32)]">
+            <svg class="h-6 w-6 text-[var(--primary)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+          </div>
+          <span class="font-display text-[0.82rem] tracking-[0.04em] text-[var(--heading)]">Visibility</span>
+          <span class="mt-1 font-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--text-soft)]">Complete</span>
+        </div>
+      </div>
+    </div>
+
+    <a href="#hero" class="group inline-flex items-center gap-2 rounded-full border border-[var(--primary)] bg-[linear-gradient(135deg,var(--primary),var(--primary-soft))] px-9 py-4 text-[0.72rem] font-semibold uppercase tracking-[0.2em] text-white shadow-[0_0_24px_rgba(45,123,255,0.28)] transition hover:-translate-y-0.5 hover:shadow-[0_0_40px_rgba(45,123,255,0.45)]">
+      Initiate Observation
+      <svg class="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </a>
+  </div>
+</section>
+</main>
+
+    <footer class="border-t border-[var(--line)] px-gutter py-8 text-center text-[0.75rem] uppercase tracking-[0.22em] text-[var(--text-soft)] sm:text-left">
+      <div class="mx-auto flex max-w-[960px] flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <span class="font-display text-[0.95rem] text-[var(--primary)]">HEXAFLO</span>
+        <div class="flex flex-wrap justify-center gap-5 sm:justify-end">
+          <a href="#" class="transition hover:text-[var(--primary)]">Privacy</a>
+          <a href="#" class="transition hover:text-[var(--primary)]">Legal</a>
+          <span>© 2024 Hexaflo</span>
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const body = document.body;
+      const themeToggle = document.getElementById('themeToggle');
+      const bgNetwork = document.getElementById('bgNetwork');
+      const bgGlobe = document.getElementById('bgGlobe');
+
+      bgNetwork.playbackRate = 0.6;
+      bgNetwork.addEventListener('loadeddata', () => bgNetwork.classList.add('is-ready'));
+      bgNetwork.addEventListener('loadedmetadata', () => { bgNetwork.playbackRate = 0.6; });
+      const dashboardVideo = document.getElementById('dashboardVideo');
+      const whatsappVideo = document.getElementById('whatsappVideo');
+      const flowSteps = Array.from(document.querySelectorAll('.flow-step'));
+      const flowCards = Array.from(document.querySelectorAll('.flow-card'));
+      const flowVideos = flowCards.map((card) => card.querySelector('video')).filter(Boolean);
+      const progressDots = Array.from(document.querySelectorAll('.progress-dot'));
+      const nodeMarkers = Array.from(document.querySelectorAll('.neural-pathway .node'));
+      const pathPulse = document.getElementById('pathPulse');
+      const signalLine = document.getElementById('signalLine');
+
+      let lenisInstance = null;
+      let activeIndex = -1;
+      let autoScrollActive = false;
+
+      flowCards.forEach((card) => {
+        gsap.set(card, { scale: 1, opacity: 0.72, filter: 'grayscale(1)' });
+      });
+
+      function setTheme(theme) {
+        body.classList.toggle('theme-light', theme === 'light');
+        const icon = themeToggle.querySelector('span');
+        icon.textContent = theme === 'light' ? 'light_mode' : 'dark_mode';
+        localStorage.setItem('sharp-eye-theme', theme);
+      }
+
+      function playVideos() {
+        [bgNetwork, bgGlobe, dashboardVideo, whatsappVideo].forEach((video) => {
+          if (!video) return;
+          video.muted = true;
+          video.play().catch(() => {});
+        });
+        const activeFlowVideo = flowVideos[activeIndex];
+        if (activeFlowVideo) activeFlowVideo.play().catch(() => {});
+      }
+
+      function pingPong(video) {
+        if (!video || video.dataset.pingpong) return;
+        video.dataset.pingpong = 'true';
+        video.addEventListener('timeupdate', () => {
+          if (!video.duration) return;
+          if (video.currentTime >= video.duration - 0.2) {
+            try {
+              video.playbackRate = -1;
+            } catch (error) {
+              video.currentTime = 0;
+            }
+          } else if (video.currentTime <= 0.1) {
+            try {
+              video.playbackRate = 1;
+            } catch (error) {
+              video.currentTime = 0;
+            }
+          }
+        });
+      }
+
+      function ensureVideoLoaded(video) {
+        if (!video || video.dataset.loaded) return;
+        const src = video.dataset.src;
+        if (!src) return;
+        video.dataset.loaded = 'true';
+        video.src = src;
+        video.load();
+      }
+
+      function activateCard(index) {
+        const card = flowCards[index];
+        const video = flowVideos[index];
+        if (!card) return;
+        card.classList.add('is-active');
+        gsap.to(card, { scale: 1.15, opacity: 1, filter: 'grayscale(0)', duration: 0.65, ease: 'power3.out' });
+        if (video) {
+          ensureVideoLoaded(video);
+          video.currentTime = 0;
+          video.classList.add('active');
+          video.play().catch(() => {});
+        }
+        ensureVideoLoaded(flowVideos[index + 1]);
+      }
+
+      function deactivateCard(index) {
+        const card = flowCards[index];
+        const video = flowVideos[index];
+        if (!card) return;
+        card.classList.remove('is-active');
+        gsap.to(card, { scale: 1, opacity: 0.72, filter: 'grayscale(1)', duration: 0.5, ease: 'power3.out' });
+        if (video) {
+          video.pause();
+          video.currentTime = 0;
+          video.classList.remove('active');
+        }
+      }
+
+      function setActiveIndex(index) {
+        if (index === activeIndex) return;
+        activeIndex = index;
+
+        progressDots.forEach((dot, dotIndex) => {
+          dot.classList.toggle('is-active', dotIndex === index);
+        });
+
+        nodeMarkers.forEach((node, nodeIndex) => {
+          node.classList.toggle('active', nodeIndex === index);
+        });
+
+        const targetNode = nodeMarkers[index];
+        if (targetNode) {
+          const targetY = targetNode.offsetTop + targetNode.offsetHeight / 2;
+          gsap.to(pathPulse, { top: `${targetY}px`, duration: 0.7, ease: 'power3.out' });
+        }
+      }
+
+      function enterStep(index) {
+        flowCards.forEach((_, cardIndex) => {
+          if (cardIndex !== index) deactivateCard(cardIndex);
+        });
+        activateCard(index);
+        setActiveIndex(index);
+      }
+
+      function autoScrollToStep(index) {
+        const step = flowSteps[index];
+        if (!step || !lenisInstance) return;
+        autoScrollActive = true;
+        lenisInstance.scrollTo(step, {
+          duration: 1.2,
+          easing: (t) => 1 - Math.pow(1 - t, 3),
+          onComplete: () => {
+            autoScrollActive = false;
+          }
+        });
+      }
+
+      function cancelAutoScroll() {
+        if (!autoScrollActive || !lenisInstance) return;
+        autoScrollActive = false;
+        lenisInstance.scrollTo(window.scrollY, { immediate: true, duration: 0 });
+      }
+
+      ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach((eventName) => {
+        window.addEventListener(eventName, () => {
+          if (autoScrollActive) cancelAutoScroll();
+        }, { passive: true });
+      });
+
+      const savedTheme = localStorage.getItem('sharp-eye-theme');
+      setTheme(savedTheme === 'light' ? 'light' : 'dark');
+
+      themeToggle.addEventListener('click', () => {
+        const next = body.classList.contains('theme-light') ? 'dark' : 'light';
+        setTheme(next);
+      });
+
+      const unlockHandler = () => {
+        playVideos();
+        [bgNetwork, bgGlobe].forEach(pingPong);
+        window.removeEventListener('pointerdown', unlockHandler);
+        window.removeEventListener('keydown', unlockHandler);
+        window.removeEventListener('touchstart', unlockHandler);
+      };
+
+      window.addEventListener('pointerdown', unlockHandler, { once: true });
+      window.addEventListener('keydown', unlockHandler, { once: true });
+      window.addEventListener('touchstart', unlockHandler, { once: true });
+
+      if (!reduceMotion) {
+        lenisInstance = new Lenis({ duration: 1.1, smoothWheel: true, smoothTouch: false });
+        gsap.registerPlugin(ScrollTrigger);
+
+        lenisInstance.on('scroll', ScrollTrigger.update);
+        gsap.ticker.add((time) => {
+          lenisInstance.raf(time * 1000);
+        });
+        gsap.ticker.lagSmoothing(0);
+
+        gsap.to('.observer', {
+          y: -10,
+          repeat: -1,
+          yoyo: true,
+          duration: 4.5,
+          ease: 'sine.inOut'
+        });
+
+        const bgFadeTl = gsap.timeline({
+          scrollTrigger: {
+            trigger: document.documentElement,
+            start: 'top top',
+            end: 'bottom bottom',
+            scrub: 0.3
+          }
+        });
+        bgFadeTl
+          .to('#bgNetwork', { opacity: 0, duration: 0.15, ease: 'none' }, 0.85)
+          .to('#bgGlobe', { opacity: 0.45, duration: 0.15, ease: 'none' }, 0.85);
+
+        flowSteps.forEach((step, index) => {
+          ScrollTrigger.create({
+            trigger: step,
+            start: 'top 65%',
+            end: 'bottom 35%',
+            onEnter: () => enterStep(index),
+            onEnterBack: () => enterStep(index),
+            onLeave: () => deactivateCard(index),
+            onLeaveBack: () => deactivateCard(index)
+          });
+        });
+
+        flowVideos.forEach((video, index) => {
+          video.addEventListener('ended', () => {
+            if (index < flowVideos.length - 1) {
+              autoScrollToStep(index + 1);
+            }
+          });
+        });
+
+        const journey = document.getElementById('alert-journey');
+        const signalDot = document.createElement('div');
+        signalDot.className = 'signal-bullet';
+        signalLine.appendChild(signalDot);
+        gsap.to(signalDot, {
+          x: '100%',
+          y: '100%',
+          ease: 'none',
+          scrollTrigger: {
+            trigger: journey,
+            start: 'top top',
+            end: 'bottom bottom',
+            scrub: 1
+          }
+        });
+
+        ScrollTrigger.create({
+          trigger: journey,
+          start: 'top top',
+          end: 'bottom bottom',
+          onEnter: () => {
+            dashboardVideo.classList.add('active');
+            whatsappVideo.classList.add('active');
+          },
+          onLeaveBack: () => {
+            dashboardVideo.classList.remove('active');
+            whatsappVideo.classList.remove('active');
+          }
+        });
+      } else {
+        flowCards.forEach((card, index) => {
+          const video = flowVideos[index];
+          if (video) {
+            ensureVideoLoaded(video);
+            video.pause();
+            video.currentTime = 0;
+            video.classList.add('active');
+          }
+          gsap.set(card, { scale: 1, opacity: 1, filter: 'grayscale(0)' });
+          card.classList.add('is-active');
+        });
+        progressDots.forEach((dot, index) => dot.classList.toggle('is-active', index === 0));
+        nodeMarkers.forEach((node, index) => node.classList.toggle('active', index === 0));
+        dashboardVideo.classList.add('active');
+        whatsappVideo.classList.add('active');
+      }
+
+      document.querySelectorAll('a[href^="#"]').forEach((link) => {
+        link.addEventListener('click', (event) => {
+          const targetId = link.getAttribute('href');
+          const target = document.querySelector(targetId);
+          if (!target) return;
+          event.preventDefault();
+          if (lenisInstance) {
+            lenisInstance.scrollTo(target, { duration: 1.5, easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)) });
+          } else {
+            target.scrollIntoView({ behavior: 'smooth' });
+          }
+        });
+      });
+
+      window.addEventListener('load', () => {
+        playVideos();
+        [bgNetwork, bgGlobe].forEach(pingPong);
+      });
+    </script>
+  </body>
+</html>
