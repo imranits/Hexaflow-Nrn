@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { LoadingOverlay } from "../components/LoadingOverlay";
 
 export const Route = createFileRoute("/sharpeye")({
   component: SharpeyePage,
@@ -252,12 +253,82 @@ function SharpeyePage() {
   const whatsappVideoRef = useRef<HTMLVideoElement>(null);
   const alertJourneyRef = useRef<HTMLElement>(null);
   const signalLineRef = useRef<HTMLDivElement>(null);
+  const obsImageRef = useRef<HTMLImageElement>(null);
+  const thumbWarehouseRef = useRef<HTMLImageElement>(null);
+  const quietIntelligenceRef = useRef<HTMLImageElement>(null);
+
+  const [loadProgress, setLoadProgress] = useState(0);
+  const [introReady, setIntroReady] = useState(false);
+  const [loaderHidden, setLoaderHidden] = useState(false);
 
   useEffect(() => {
     window.history.scrollRestoration = "manual";
     window.scrollTo(0, 0);
     return () => {
       window.history.scrollRestoration = "auto";
+    };
+  }, []);
+
+  // Gate the loader on real asset readiness: background videos, industry clips,
+  // the observer image, and thumbnails — with an 8s fail-safe against a stalled asset.
+  useEffect(() => {
+    let cancelled = false;
+    let revealed = false;
+    let loadedCount = 0;
+
+    const videos = [bgNetworkRef.current, bgGlobeRef.current, ...flowVideoRefs.current].filter(
+      (v): v is HTMLVideoElement => Boolean(v),
+    );
+    const images = [obsImageRef.current, thumbWarehouseRef.current, quietIntelligenceRef.current].filter(
+      (img): img is HTMLImageElement => Boolean(img),
+    );
+    const total = videos.length + images.length;
+
+    const reveal = () => {
+      if (revealed || cancelled) return;
+      revealed = true;
+      setLoadProgress(1);
+      setIntroReady(true);
+    };
+
+    const bump = () => {
+      if (cancelled) return;
+      loadedCount++;
+      setLoadProgress(total > 0 ? loadedCount / total : 1);
+      if (loadedCount >= total) reveal();
+    };
+
+    if (total === 0) {
+      reveal();
+    } else {
+      videos.forEach((video) => {
+        if (video.readyState >= 4) {
+          bump();
+          return;
+        }
+        video.addEventListener("canplaythrough", bump, { once: true });
+      });
+
+      images.forEach((img) => {
+        if (img.complete && img.naturalWidth) {
+          bump();
+          return;
+        }
+        if (typeof img.decode === "function") {
+          img.decode().then(bump).catch(bump);
+        } else {
+          img.addEventListener("load", bump, { once: true });
+          img.addEventListener("error", bump, { once: true });
+        }
+      });
+    }
+
+    const failsafe = window.setTimeout(reveal, 8000);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(failsafe);
+      videos.forEach((video) => video.removeEventListener("canplaythrough", bump));
     };
   }, []);
 
@@ -591,6 +662,12 @@ function SharpeyePage() {
 
   return (
     <div className="sharpeye-page relative min-h-screen">
+      <LoadingOverlay
+        introReady={introReady}
+        loaderHidden={loaderHidden}
+        loadProgress={loadProgress}
+        onTransitionEnd={() => setLoaderHidden(true)}
+      />
       <video
         ref={bgNetworkRef}
         className="sharpeye-bg-video"
@@ -614,7 +691,7 @@ function SharpeyePage() {
       <div className="sharpeye-glow-layer" aria-hidden />
 
       <div className="sharpeye-observer" aria-hidden>
-        <img src={ASSET("obs2.png")} alt="" />
+        <img ref={obsImageRef} src={ASSET("obs2.png")} alt="" />
       </div>
 
       <main className="relative z-10">
@@ -721,8 +798,8 @@ function SharpeyePage() {
                             className="feed-video"
                             muted
                             playsInline
-                            preload="metadata"
-                            data-src={ASSET(step.video)}
+                            preload="auto"
+                            src={ASSET(step.video)}
                           />
                           {step.breathRing && (
                             <div className="sharpeye-breath-ring absolute left-1/2 top-1/2 h-20 w-20 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[var(--se-status-red)]/60" />
@@ -810,7 +887,7 @@ function SharpeyePage() {
                       <div className="relative z-20 max-w-[420px] rounded-[1rem] border border-[var(--se-line)] bg-[color:var(--se-surface)]/70 p-5 shadow-[0_0_26px_rgba(45,123,255,0.14),0_0_60px_rgba(45,123,255,0.1)]">
                         <p className="mb-4 font-mono text-[0.65rem] uppercase tracking-[0.2em] text-[var(--se-primary)]">Camera</p>
                         <div className="relative aspect-video overflow-hidden rounded-[0.8rem] border border-[var(--se-line)]">
-                          <img src={ASSET("thumb-warehouse.jpg")} alt="CCTV camera feed" className="h-full w-full object-cover" />
+                          <img ref={thumbWarehouseRef} src={ASSET("thumb-warehouse.jpg")} alt="CCTV camera feed" className="h-full w-full object-cover" />
                           <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full border border-[var(--se-status-red)]/60 bg-black/40 px-2.5 py-1">
                             <span className="sharpeye-badge-dot bg-[var(--se-status-red)]" />
                             <span className="font-mono text-[0.55rem] uppercase tracking-[0.16em] text-[var(--se-status-red)]">
@@ -884,7 +961,7 @@ function SharpeyePage() {
               <div className="flex justify-end">
                 <div className="relative w-full max-w-[360px] overflow-hidden rounded-[1.25rem] border border-[var(--se-line)] shadow-[0_0_26px_rgba(45,123,255,0.14),0_0_60px_rgba(45,123,255,0.12)]">
                   <div className="relative aspect-[4/5] w-full">
-                    <img src={ASSET("quiet-intelligence-bg.jpg")} alt="Operator observing a digital intelligence environment" className="absolute inset-0 h-full w-full object-cover" />
+                    <img ref={quietIntelligenceRef} src={ASSET("quiet-intelligence-bg.jpg")} alt="Operator observing a digital intelligence environment" className="absolute inset-0 h-full w-full object-cover" />
                     <div className="absolute inset-0 bg-[linear-gradient(to_top,rgba(8,15,23,0.85),transparent_55%)]" />
                     <div className="absolute inset-x-4 top-4 flex items-center justify-between">
                       <span className="font-mono text-[0.64rem] uppercase tracking-[0.16em] text-[var(--se-primary)]" style={{ textShadow: "0 1px 4px #000" }}>

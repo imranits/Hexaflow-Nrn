@@ -816,3 +816,588 @@
 .anim-fade-up { animation: seeFadeUp 1.2s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .anim-scroll-pulse { animation: seePulse 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
 .anim-char { display: inline-block; animation: seeCharIn 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* Loader (splash screen) */
+.loader-overlay {
+  background: #0b0f17;
+}
+
+.loader-logo-group {
+  position: relative;
+  z-index: 1;
+  width: min(52vmin, 460px);
+  height: min(52vmin, 460px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.loader-hexagon {
+  position: absolute;
+  inset: 0;
+  background: center / contain no-repeat url("/logo-1.png");
+  opacity: 0.12;
+  z-index: 0;
+  animation: loaderHexBreathe 6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.loader-waves {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.loader-wave {
+  position: absolute;
+  left: -20%;
+  width: 140%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(45, 123, 255, 0.5), transparent);
+  filter: blur(1px);
+  opacity: 0.5;
+  will-change: transform;
+}
+
+.loader-wave-1 { top: 38%; animation: loaderWaveDrift 9s ease-in-out infinite; }
+.loader-wave-2 { top: 50%; opacity: 0.35; animation: loaderWaveDrift 12s ease-in-out infinite reverse; }
+.loader-wave-3 { top: 62%; opacity: 0.4; animation: loaderWaveDrift 10.5s ease-in-out infinite; }
+
+/* Candlelight glow — layered warm bloom behind the silhouette, flickering softly */
+.loader-glow-bloom {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: radial-gradient(ellipse 60% 45% at 50% 60%, rgba(212, 175, 122, 0.45), rgba(212, 175, 122, 0.12) 40%, transparent 70%);
+  filter: blur(40px);
+  animation: loaderFlicker 5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.loader-glow-core {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: radial-gradient(circle at 50% 55%, rgba(255, 214, 160, 0.55), transparent 60%);
+  filter: blur(20px);
+  animation: loaderFlicker 6.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.loader-glow-floor {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: radial-gradient(ellipse 40% 8% at 50% 92%, rgba(212, 175, 122, 0.3), transparent 70%);
+  filter: blur(16px);
+  animation: loaderFlicker 5.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.loader-silhouette {
+  position: relative;
+  z-index: 2;
+  width: min(30vmin, 260px);
+  pointer-events: none;
+  user-select: none;
+}
+
+@keyframes loaderHexBreathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.03); }
+}
+
+@keyframes loaderFlicker {
+  0%, 100% { opacity: 0.85; transform: scale(1); }
+  25% { opacity: 1; transform: scale(1.02); }
+  40% { opacity: 0.9; }
+  60% { opacity: 1; transform: scale(1.015); }
+  75% { opacity: 0.88; }
+}
+
+@keyframes loaderWaveDrift {
+  0% { transform: translateX(-6%) scaleX(0.92); }
+  50% { transform: translateX(6%) scaleX(1.05); }
+  100% { transform: translateX(-6%) scaleX(0.92); }
+}
+
+.loader-track {
+  position: relative;
+  height: 1px;
+  width: 14rem;
+  border-radius: 999px;
+  background: rgba(242, 230, 212, 0.14);
+}
+
+.loader-track-dot {
+  position: absolute;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #2d7bff;
+  box-shadow: 0 0 8px 2px rgba(45, 123, 255, 0.65);
+  transform: translate(-50%, -50%);
+  transition: left 240ms linear;
+}
+
+.loader-dots .loader-dot {
+  display: inline-block;
+  animation: loaderDotBlink 1.4s ease-in-out infinite both;
+}
+
+@keyframes loaderDotBlink {
+  0%, 20% { opacity: 0.15; }
+  50% { opacity: 1; }
+  100% { opacity: 0.15; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loader-hexagon,
+  .loader-glow-bloom,
+  .loader-glow-core,
+  .loader-glow-floor,
+  .loader-wave,
+  .loader-dot {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* ============================================================
+   PULSE — living-environment page (frames-pulse, pulse-bg.mp4,
+   observer-right.png). Dark by default; light via .dark toggle.
+   ============================================================ */
+.pulse-page {
+  --p-surface: #ffffff;
+  --p-line: #9a7b4f;
+  --p-line-glow: none;
+  --p-gold-soft: #c9a66b;
+  --p-amber: #d89a42;
+  background: var(--background);
+  overflow-x: hidden;
+}
+.dark .pulse-page {
+  --p-surface: #0d1520;
+  --p-line: rgba(200, 170, 120, 0.55);
+  --p-line-glow: drop-shadow(0 0 6px rgba(212, 175, 122, 0.45));
+  --p-gold-soft: #c9a66b;
+  --p-amber: #d89a42;
+}
+
+.pulse-bg-video {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.pulse-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    linear-gradient(to bottom, rgba(8, 15, 23, 0.75) 0%, rgba(8, 15, 23, 0.35) 45%, rgba(8, 15, 23, 0.85) 100%),
+    radial-gradient(ellipse 70% 60% at 50% 50%, transparent 30%, rgba(8, 15, 23, 0.6) 100%);
+}
+:root:not(.dark) .pulse-scrim {
+  background:
+    linear-gradient(to bottom, rgba(245, 240, 235, 0.75) 0%, rgba(245, 240, 235, 0.35) 45%, rgba(245, 240, 235, 0.85) 100%),
+    radial-gradient(ellipse 70% 60% at 50% 50%, transparent 30%, rgba(245, 240, 235, 0.6) 100%);
+}
+
+.pulse-grain {
+  position: fixed;
+  inset: -50%;
+  z-index: 2;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: 0.05;
+  mix-blend-mode: overlay;
+}
+
+.pulse-observer {
+  position: fixed;
+  right: clamp(1rem, 3vw, 3rem);
+  top: 50%;
+  transform: translateY(-46%);
+  z-index: 3;
+  width: clamp(140px, 18vw, 280px);
+  height: auto;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  filter: drop-shadow(0 0 30px rgba(212, 175, 122, 0.35));
+  animation: pulseObserverBreathe 4.5s ease-in-out infinite;
+}
+@media (max-width: 767px) {
+  .pulse-observer {
+    width: clamp(90px, 24vw, 150px);
+    right: 0.75rem;
+  }
+}
+
+@keyframes pulseObserverBreathe {
+  0%, 100% { opacity: 0.82; filter: drop-shadow(0 0 22px rgba(212, 175, 122, 0.28)); }
+  50% { opacity: 1; filter: drop-shadow(0 0 38px rgba(212, 175, 122, 0.5)); }
+}
+
+.pulse-hero-canvas {
+  display: block;
+  max-height: 65vh;
+  max-width: 92vw;
+  height: auto;
+  width: auto;
+  object-fit: contain;
+}
+@media (min-width: 768px) {
+  .pulse-hero-canvas {
+    max-height: 88vh;
+    max-width: 85vw;
+  }
+}
+
+.pulse-cta-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  padding: 0.9rem 1.9rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #16110a;
+  background: linear-gradient(135deg, var(--gold) 0%, var(--p-gold-soft) 100%);
+  box-shadow: 0 0 0 rgba(212, 175, 122, 0);
+  transition: box-shadow 0.4s ease, transform 0.4s ease;
+}
+.pulse-cta-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0 34px rgba(212, 175, 122, 0.45);
+}
+
+.pulse-cta-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  padding: 0.85rem 1.8rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--heading);
+  border: 1px solid color-mix(in oklab, var(--gold) 40%, transparent);
+  background: transparent;
+  transition: border-color 0.4s ease, background 0.4s ease;
+}
+.pulse-cta-ghost:hover {
+  border-color: color-mix(in oklab, var(--gold) 70%, transparent);
+  background: color-mix(in oklab, var(--gold) 8%, transparent);
+}
+
+.pulse-cta-node {
+  position: relative;
+}
+.pulse-cta-node::before {
+  content: "";
+  position: absolute;
+  inset: -18px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, color-mix(in oklab, var(--gold) 30%, transparent) 0%, transparent 72%);
+  z-index: -1;
+  animation: pulseNodePulse 3.2s ease-in-out infinite;
+}
+@keyframes pulseNodePulse {
+  0%, 100% { opacity: 0.6; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.12); }
+}
+
+/* Full-screen fade-to-black for page-to-page navigation. */
+.pulse-page-transition {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pulse-stage {
+  background: transparent;
+}
+
+/* Cinematic dip between scenes: gold glow swells, stage dips ~8% darker. */
+.pulse-stage-dip {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  background: radial-gradient(ellipse 70% 70% at 63% 50%, color-mix(in oklab, var(--gold) 30%, transparent), #000 120%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Ambient bloom behind the field, up on entrance and held underneath everything. */
+.pulse-field-glow {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 55% 55% at 63% 50%, color-mix(in oklab, var(--gold) 22%, transparent), transparent 70%);
+  opacity: 0;
+}
+
+/* Protected left column — no tile may ever enter this 40% strip. */
+.pulse-text-column {
+  position: fixed;
+  inset: 0 60% 0 0;
+  z-index: 2;
+}
+.pulse-text-panel {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 clamp(1.5rem, 5vw, 4rem);
+  transition: opacity 0.6s ease;
+}
+.pulse-scene-heading {
+  max-width: 14ch;
+  font-size: clamp(1.4rem, 2.6vw, 2rem);
+  line-height: 1.28;
+}
+.pulse-scene-body {
+  max-width: 32ch;
+  line-height: 1.6;
+  opacity: 0.8;
+}
+
+.pulse-rail {
+  position: fixed;
+  right: clamp(0.75rem, 2vw, 1.5rem);
+  top: 22%;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.pulse-rail-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--gold) 30%, transparent);
+  transition: background 0.4s ease, transform 0.4s ease;
+}
+.pulse-rail-dot.is-active {
+  background: var(--gold);
+  transform: scale(1.5);
+  box-shadow: 0 0 10px 2px color-mix(in oklab, var(--gold) 60%, transparent);
+}
+
+.pulse-lines {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* pathLength=1 normalises every line to the same dash unit regardless of its
+   real geometric length — dasharray:1 is always exactly one solid segment. */
+.pulse-line {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  vector-effect: non-scaling-stroke;
+  filter: var(--p-line-glow);
+  transition: stroke-dashoffset 1.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.pulse-line.is-drawn {
+  stroke-dashoffset: 0;
+}
+
+.pulse-reviewer-line,
+.pulse-signal-path {
+  fill: none;
+  stroke: var(--p-amber);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  opacity: 0;
+  vector-effect: non-scaling-stroke;
+}
+.pulse-signal-path {
+  stroke-dasharray: 0.5 0.6;
+}
+
+.pulse-signal-dot {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--p-amber);
+  box-shadow: 0 0 16px 4px rgba(216, 154, 66, 0.65);
+  opacity: 0;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+/* Anchor: GSAP tweens left/top/opacity between the five hand-defined states. */
+.pulse-tile-anchor {
+  position: fixed;
+  z-index: 2;
+  opacity: 0;
+  transform: translate(-50%, -50%);
+}
+
+/* A subtle ±6px sine wobble around the anchor, unique phase per tile. */
+.pulse-tile-drift {
+  animation: pulseTileDrift 10s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes pulseTileDrift {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(5px, -3px); }
+  50% { transform: translate(0, -6px); }
+  75% { transform: translate(-5px, -3px); }
+}
+
+.pulse-tile {
+  --pulse-hover-dim: 1;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 12px;
+  border: 1px solid var(--p-line);
+  background: color-mix(in oklab, var(--p-surface) 55%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 0 50px -18px color-mix(in oklab, var(--gold) 45%, transparent);
+  opacity: var(--pulse-hover-dim);
+  will-change: transform, opacity;
+  transition: opacity 0.3s ease, box-shadow 0.3s ease;
+}
+
+.pulse-tile-icon {
+  display: flex;
+  height: 1.75rem;
+  width: 1.75rem;
+  align-items: center;
+  justify-content: center;
+  color: var(--gold);
+}
+
+.pulse-tile-label {
+  font-family: var(--font-mono);
+  font-size: 0.55rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--body);
+  white-space: nowrap;
+}
+
+.pulse-tile-tooltip {
+  position: absolute;
+  left: calc(100% + 10px);
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 4;
+  width: max-content;
+  max-width: 15rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--p-line);
+  background: color-mix(in oklab, var(--p-surface) 85%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.02em;
+  color: var(--heading);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+.pulse-dashboard {
+  position: fixed;
+  z-index: 2;
+  width: clamp(120px, 12vw, 168px);
+  height: clamp(64px, 7vw, 92px);
+  transform: translate(-50%, -50%) scale(0.85);
+  border-radius: 12px;
+  border: 1px solid var(--p-line);
+  background: color-mix(in oklab, var(--p-surface) 60%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 0 40px -16px color-mix(in oklab, var(--gold) 28%, transparent);
+  opacity: 0;
+  overflow: hidden;
+  will-change: transform, opacity;
+}
+
+.pulse-reviewer {
+  position: fixed;
+  z-index: 2;
+  width: 10px;
+  height: 10px;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  background: var(--gold);
+  box-shadow: 0 0 22px 6px color-mix(in oklab, var(--gold) 55%, transparent);
+  opacity: 0;
+  animation: pulseReviewerGlow 3.6s ease-in-out infinite;
+}
+@keyframes pulseReviewerGlow {
+  0%, 100% { box-shadow: 0 0 16px 4px color-mix(in oklab, var(--gold) 40%, transparent); }
+  50% { box-shadow: 0 0 28px 8px color-mix(in oklab, var(--gold) 65%, transparent); }
+}
+
+.pulse-closing {
+  background: var(--background);
+}
+
+/* Mobile (< 900px): static 2-column grid, no orbital field, no lines. */
+.pulse-tile-mobile {
+  position: static;
+  opacity: 1;
+  transform: none;
+  animation: none;
+}
+
+@media (max-width: 899px) {
+  .pulse-observer {
+    top: auto;
+    bottom: 1rem;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse-observer,
+  .pulse-tile-drift,
+  .pulse-reviewer,
+  .pulse-cta-node::before {
+    animation: none !important;
+  }
+}
